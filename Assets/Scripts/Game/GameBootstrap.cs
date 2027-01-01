@@ -35,7 +35,6 @@ public class GameBootstrap : MonoBehaviour
 
         CreateLighting();
         CreateArenaFloor();
-        CreateCamera();
 
         GameManager gameManager = new GameObject("GameManager").AddComponent<GameManager>();
         gameManager.ConfigureTargetKillCount(10);
@@ -43,6 +42,7 @@ public class GameBootstrap : MonoBehaviour
         new GameObject("GameInputManager").AddComponent<GameInputManager>();
 
         GameObject player = CreatePlayer();
+        CreateCamera(player.transform);
         CreateSpawner(player.transform);
 
         new GameObject("GameHUD").AddComponent<GameHUD>();
@@ -155,7 +155,7 @@ public class GameBootstrap : MonoBehaviour
         enemyPrefab.hideFlags = HideFlags.HideInHierarchy;
     }
 
-    private void CreateCamera()
+    private void CreateCamera(Transform playerTarget)
     {
         Camera camera = Camera.main;
         if (camera == null)
@@ -170,8 +170,16 @@ public class GameBootstrap : MonoBehaviour
         camera.nearClipPlane = 0.1f;
         camera.farClipPlane = 100f;
         camera.backgroundColor = new Color(0.008f, 0.015f, 0.035f);
-        camera.transform.position = new Vector3(0f, 30f, -15f);
         camera.transform.rotation = Quaternion.Euler(63f, 0f, 0f);
+
+        CameraFollow follow = camera.GetComponent<CameraFollow>();
+        if (follow == null)
+            follow = camera.gameObject.AddComponent<CameraFollow>();
+
+        follow.Configure(
+            playerTarget,
+            new Vector3(0f, 30f, -15f),
+            0.12f);
     }
 
     private void ApplyMaterial(GameObject target, Color color, float metallic)
