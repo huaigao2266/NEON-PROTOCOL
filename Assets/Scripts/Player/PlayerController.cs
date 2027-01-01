@@ -77,6 +77,17 @@ public class PlayerController : MonoBehaviour
     // 每帧：读取移动/瞄准输入，更新闪避与冷却计时
     private void Update()
     {
+        // 非游戏进行状态下禁止玩家操作
+        GameManager gameManager = FindObjectOfType<GameManager>();
+
+        if (gameManager != null &&
+            gameManager.CurrentState != GameManager.GameState.Playing)
+        {
+            moveInput = Vector2.zero;
+            aimInput = Vector2.zero;
+            return;
+        }
+
         moveInput = moveAction != null
             ? moveAction.action.ReadValue<Vector2>()
             : Vector2.zero;
