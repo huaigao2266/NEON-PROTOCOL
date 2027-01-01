@@ -1,8 +1,11 @@
-
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.InputSystem;
 
-// 玩家控制器：负责移动、瞄准和闪避
+/// <summary>
+/// 玩家移动、瞄准、闪避和技能输入。
+/// 触屏虚拟 Gamepad 与实体 Gamepad 共用同一套 Input Actions。
+/// </summary>
 [RequireComponent(typeof(Rigidbody))]
 public class PlayerController : MonoBehaviour
 {
@@ -15,63 +18,53 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float dodgeDuration = 0.2f;
     [SerializeField] private float dodgeCooldown = 0.8f;
 
-    private Rigidbody rb;
+    [Header("技能设置")]
+    [SerializeField] private float skillCooldown = 5f;
+    [SerializeField] private UnityEvent onSkillRequested = new UnityEvent();
 
+    private Rigidbody rb;
     private GameInputManager inputManager;
     private GameManager gameManager;
 
     private InputAction moveAction;
     private InputAction aimAction;
     private InputAction dodgeAction;
+    private InputAction skillAction;
 
     private Vector2 moveInput;
     private Vector2 aimInput;
-
     private bool isDodging;
     private float dodgeTimer;
     private float dodgeCooldownTimer;
+    private float skillCooldownTimer;
     private Vector3 dodgeDirection;
+    private bool inputBound;
+
+    public UnityEvent OnSkillRequested => onSkillRequested;
+    public bool IsDodging => isDodging;
 
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
         rb.constraints = RigidbodyConstraints.FreezeRotation;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
-
-        inputManager = FindObjectOfType<GameInputManager>();
         gameManager = FindObjectOfType<GameManager>();
+    }
 
-        if (inputManager == null)
-        {
-            Debug.LogError("PlayerController：场景中没有 GameInputManager！");
-            return;
-        }
-
-        moveAction = inputManager.GetAction("Move");
-        aimAction = inputManager.GetAction("Aim");
-        dodgeAction = inputManager.GetAction("Dodge");
-
-        if (moveAction == null || aimAction == null || dodgeAction == null)
-        {
-            Debug.LogError("PlayerController：Move、Aim 或 Dodge 输入动作缺失！");
-        }
+    private void Start()
+    {
+        TryBindInput();
     }
 
     private void OnEnable()
     {
-        if (dodgeAction != null)
-        {
-            dodgeAction.performed += OnDodge;
-        }
+        if (inputBound)
+            SubscribeInput();
     }
 
     private void OnDisable()
     {
-        if (dodgeAction != null)
-        {
-            dodgeAction.performed -= OnDodge;
-        }
-
+        UnsubscribeInput();
         moveInput = Vector2.zero;
         aimInput = Vector2.zero;
         isDodging = false;
@@ -79,6 +72,10 @@ public class PlayerController : MonoBehaviour
 
     private void Update()
     {
+        // 管理器可能比玩家更晚完成 Awake；未绑定时持续安全重试。
+        if (!inputBound)
+            TryBindInput();
+
         if (gameManager != null &&
             gameManager.CurrentState != GameManager.GameState.Playing)
         {
@@ -88,24 +85,17 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        moveInput = moveAction != null
-            ? moveAction.ReadValue<Vector2>()
-            : Vector2.zero;
+        moveInput = moveAction != null ? moveAction.ReadValue<Vector2>() : Vector2.zero;
+        aimInput = aimAction != null ? aimAction.ReadValue<Vector2>() : Vector2.zero;
 
-        aimInput = aimAction != null
-            ? aimAction.ReadValue<Vector2>()
-            : Vector2.zero;
-
-        dodgeCooldownTimer -= Time.deltaTime;
+        dodgeCooldownTimer = Mathf.Max(0f, dodgeCooldownTimer - Time.deltaTime);
+        skillCooldownTimer = Mathf.Max(0f, skillCooldownTimer - Time.deltaTime);
 
         if (isDodging)
         {
             dodgeTimer -= Time.deltaTime;
-
             if (dodgeTimer <= 0f)
-            {
                 isDodging = false;
-            }
         }
     }
 
@@ -113,91 +103,105 @@ public class PlayerController : MonoBehaviour
     {
         if (gameManager != null &&
             gameManager.CurrentState != GameManager.GameState.Playing)
-        {
             return;
-        }
 
         if (isDodging)
         {
             rb.MovePosition(
-                rb.position +
-                dodgeDirection * dodgeSpeed * Time.fixedDeltaTime
-            );
-
+                rb.position + dodgeDirection * dodgeSpeed * Time.fixedDeltaTime);
             return;
         }
 
-        Vector3 movement = new Vector3(
-            moveInput.x,
-            0f,
-            moveInput.y
-        );
-
+        Vector3 movement = new Vector3(moveInput.x, 0f, moveInput.y);
         if (movement.sqrMagnitude > 1f)
-        {
             movement.Normalize();
-        }
 
-        rb.MovePosition(
-            rb.position +
-            movement * moveSpeed * Time.fixedDeltaTime
-        );
-
+        rb.MovePosition(rb.position + movement * moveSpeed * Time.fixedDeltaTime);
         RotatePlayer();
+    }
+
+    private void TryBindInput()
+    {
+        if (inputBound)
+            return;
+
+        if (inputManager == null)
+            inputManager = FindObjectOfType<GameInputManager>();
+
+        if (inputManager == null || !inputManager.EnsureInitialized())
+            return;
+
+        moveAction = inputManager.GetAction("Move");
+        aimAction = inputManager.GetAction("Aim");
+        dodgeAction = inputManager.GetAction("Dodge");
+        skillAction = inputManager.GetAction("Skill");
+
+        if (moveAction == null || aimAction == null ||
+            dodgeAction == null || skillAction == null)
+            return;
+
+        inputBound = true;
+        if (isActiveAndEnabled)
+            SubscribeInput();
+
+        Debug.Log("PlayerController：玩家输入绑定完成。", this);
+    }
+
+    private void SubscribeInput()
+    {
+        if (dodgeAction != null)
+            dodgeAction.performed += OnDodge;
+        if (skillAction != null)
+            skillAction.performed += OnSkill;
+    }
+
+    private void UnsubscribeInput()
+    {
+        if (dodgeAction != null)
+            dodgeAction.performed -= OnDodge;
+        if (skillAction != null)
+            skillAction.performed -= OnSkill;
     }
 
     private void RotatePlayer()
     {
-        Vector3 direction = new Vector3(
-            aimInput.x,
-            0f,
-            aimInput.y
-        );
-
+        Vector3 direction = new Vector3(aimInput.x, 0f, aimInput.y);
         if (direction.sqrMagnitude < 0.01f)
-        {
             return;
-        }
 
-        Quaternion targetRotation =
-            Quaternion.LookRotation(direction);
-
+        Quaternion targetRotation = Quaternion.LookRotation(direction);
         Quaternion newRotation = Quaternion.Slerp(
-            rb.rotation,
-            targetRotation,
-            rotationSpeed * Time.fixedDeltaTime
-        );
-
+            rb.rotation, targetRotation, rotationSpeed * Time.fixedDeltaTime);
         rb.MoveRotation(newRotation);
     }
 
     private void OnDodge(InputAction.CallbackContext context)
     {
-        if (gameManager != null &&
-            gameManager.CurrentState != GameManager.GameState.Playing)
-        {
+        if (!CanReceiveGameplayInput() || dodgeCooldownTimer > 0f || isDodging)
             return;
-        }
 
-        if (dodgeCooldownTimer > 0f || isDodging)
-        {
-            return;
-        }
-
-        Vector3 direction = new Vector3(
-            moveInput.x,
-            0f,
-            moveInput.y
-        );
-
+        Vector3 direction = new Vector3(moveInput.x, 0f, moveInput.y);
         if (direction.sqrMagnitude < 0.01f)
-        {
             direction = transform.forward;
-        }
 
         dodgeDirection = direction.normalized;
         isDodging = true;
-        dodgeTimer = dodgeDuration;
-        dodgeCooldownTimer = dodgeCooldown;
+        dodgeTimer = Mathf.Max(0.05f, dodgeDuration);
+        dodgeCooldownTimer = Mathf.Max(0f, dodgeCooldown);
+    }
+
+    private void OnSkill(InputAction.CallbackContext context)
+    {
+        if (!CanReceiveGameplayInput() || skillCooldownTimer > 0f)
+            return;
+
+        skillCooldownTimer = Mathf.Max(0f, skillCooldown);
+        onSkillRequested.Invoke();
+    }
+
+    private bool CanReceiveGameplayInput()
+    {
+        return gameManager == null ||
+               gameManager.CurrentState == GameManager.GameState.Playing;
     }
 }

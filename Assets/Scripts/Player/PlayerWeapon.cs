@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Events;
@@ -8,6 +7,7 @@ public interface IDamageable
     void TakeDamage(float damage);
 }
 
+/// <summary>玩家武器：射击、弹药和换弹。</summary>
 public class PlayerWeapon : MonoBehaviour
 {
     [Header("武器参数")]
@@ -31,13 +31,11 @@ public class PlayerWeapon : MonoBehaviour
     private GameInputManager inputManager;
     private GameManager gameManager;
     private PlayerHealth playerHealth;
-
     private InputAction fireAction;
     private InputAction reloadAction;
 
     private bool inputInitialized;
     private bool inputSubscribed;
-
     private int currentAmmo;
     private float nextFireTime;
     private bool isReloading;
@@ -53,7 +51,6 @@ public class PlayerWeapon : MonoBehaviour
         reloadDuration = Mathf.Max(0.1f, reloadDuration);
         fireRate = Mathf.Max(0.1f, fireRate);
         range = Mathf.Max(0.1f, range);
-
         currentAmmo = magazineCapacity;
 
         onAmmoChanged ??= new UnityEvent<int, int>();
@@ -63,35 +60,33 @@ public class PlayerWeapon : MonoBehaviour
 
     private void Start()
     {
-        inputManager = FindObjectOfType<GameInputManager>();
-        gameManager = FindObjectOfType<GameManager>();
-        playerHealth = GetComponent<PlayerHealth>();
+        TryInitializeInput();
+    }
 
-        if (inputManager == null)
+    private void Update()
+    {
+        if (!inputInitialized)
+            TryInitializeInput();
+
+        if (!CanUseWeapon())
+            return;
+
+        if (isReloading)
         {
-            Debug.LogError("PlayerWeapon：场景中没有 GameInputManager！");
+            reloadTimer -= Time.deltaTime;
+            if (reloadTimer <= 0f)
+                FinishReload();
             return;
         }
 
-        fireAction = inputManager.GetAction("Fire");
-        reloadAction = inputManager.GetAction("Reload");
-
-        if (fireAction == null || reloadAction == null)
-        {
-            Debug.LogError("PlayerWeapon：Fire 或 Reload 输入动作缺失！");
-            return;
-        }
-
-        inputInitialized = true;
-        SubscribeInput();
+        if (fireAction != null && fireAction.IsPressed())
+            TryFire();
     }
 
     private void OnEnable()
     {
         if (inputInitialized)
-        {
             SubscribeInput();
-        }
     }
 
     private void OnDisable()
@@ -99,9 +94,37 @@ public class PlayerWeapon : MonoBehaviour
         UnsubscribeInput();
     }
 
+    private void TryInitializeInput()
+    {
+        if (inputInitialized)
+            return;
+
+        if (inputManager == null)
+            inputManager = FindObjectOfType<GameInputManager>();
+
+        if (inputManager == null || !inputManager.EnsureInitialized())
+            return;
+
+        gameManager = FindObjectOfType<GameManager>();
+        playerHealth = GetComponent<PlayerHealth>();
+
+        fireAction = inputManager.GetAction("Fire");
+        reloadAction = inputManager.GetAction("Reload");
+
+        if (fireAction == null || reloadAction == null)
+            return;
+
+        inputInitialized = true;
+        if (isActiveAndEnabled)
+            SubscribeInput();
+
+        onAmmoChanged.Invoke(currentAmmo, magazineCapacity);
+        Debug.Log("PlayerWeapon：武器输入绑定完成。", this);
+    }
+
     private void SubscribeInput()
     {
-        if (!inputInitialized || inputSubscribed)
+        if (inputSubscribed || reloadAction == null)
             return;
 
         reloadAction.performed += OnReloadInput;
@@ -110,36 +133,20 @@ public class PlayerWeapon : MonoBehaviour
 
     private void UnsubscribeInput()
     {
-        if (!inputSubscribed)
+        if (!inputSubscribed || reloadAction == null)
             return;
 
         reloadAction.performed -= OnReloadInput;
         inputSubscribed = false;
     }
 
-    private void Update()
+    private bool CanUseWeapon()
     {
         if (playerHealth != null && playerHealth.IsDead)
-            return;
+            return false;
 
-        if (gameManager != null &&
-            gameManager.CurrentState != GameManager.GameState.Playing)
-            return;
-
-        if (isReloading)
-        {
-            reloadTimer -= Time.deltaTime;
-
-            if (reloadTimer <= 0f)
-                FinishReload();
-
-            return;
-        }
-
-        if (fireAction != null && fireAction.IsPressed())
-        {
-            TryFire();
-        }
+        return gameManager == null ||
+               gameManager.CurrentState == GameManager.GameState.Playing;
     }
 
     private void TryFire()
@@ -154,10 +161,8 @@ public class PlayerWeapon : MonoBehaviour
         }
 
         nextFireTime = Time.time + 1f / fireRate;
-
         currentAmmo--;
         onAmmoChanged.Invoke(currentAmmo, magazineCapacity);
-
         FireRaycast();
     }
 
@@ -165,45 +170,32 @@ public class PlayerWeapon : MonoBehaviour
     {
         Transform origin = muzzle != null ? muzzle : transform;
 
-        if (Physics.Raycast(
+        if (!Physics.Raycast(
             origin.position,
             origin.forward,
             out RaycastHit hit,
             range,
             hitLayers,
             QueryTriggerInteraction.Ignore))
+            return;
+
+        MonoBehaviour[] components = hit.collider.GetComponentsInParent<MonoBehaviour>();
+        foreach (MonoBehaviour component in components)
         {
-            MonoBehaviour[] components =
-                hit.collider.GetComponentsInParent<MonoBehaviour>();
-
-            foreach (MonoBehaviour component in components)
+            if (component is IDamageable target)
             {
-                if (component is IDamageable target)
-                {
-                    target.TakeDamage(damage);
-                    break;
-                }
+                target.TakeDamage(damage);
+                break;
             }
-
-            Debug.DrawLine(
-                origin.position,
-                hit.point,
-                Color.red,
-                0.2f
-            );
         }
+
+        Debug.DrawLine(origin.position, hit.point, Color.red, 0.2f);
     }
 
     private void OnReloadInput(InputAction.CallbackContext context)
     {
-        if (playerHealth != null && playerHealth.IsDead)
-            return;
-
-        if (gameManager != null &&
-            gameManager.CurrentState != GameManager.GameState.Playing)
-            return;
-
-        StartReload();
+        if (CanUseWeapon())
+            StartReload();
     }
 
     public void StartReload()
@@ -213,7 +205,6 @@ public class PlayerWeapon : MonoBehaviour
 
         isReloading = true;
         reloadTimer = reloadDuration;
-
         onReloadStarted.Invoke();
     }
 
@@ -221,7 +212,6 @@ public class PlayerWeapon : MonoBehaviour
     {
         currentAmmo = magazineCapacity;
         isReloading = false;
-
         onAmmoChanged.Invoke(currentAmmo, magazineCapacity);
         onReloadFinished.Invoke();
     }
