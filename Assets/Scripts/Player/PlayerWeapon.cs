@@ -97,6 +97,18 @@ public class PlayerWeapon : MonoBehaviour
     // 每帧：换弹计时；按住开火键时尝试射击
     private void Update()
     {
+        // 游戏结束或玩家死亡后停止武器操作
+        PlayerHealth playerHealth = GetComponent<PlayerHealth>();
+
+        if (playerHealth != null && playerHealth.IsDead)
+            return;
+
+        GameManager gameManager = FindObjectOfType<GameManager>();
+
+        if (gameManager != null &&
+            gameManager.CurrentState != GameManager.GameState.Playing)
+            return;
+
         if (isReloading)
         {
             reloadTimer -= Time.deltaTime;
