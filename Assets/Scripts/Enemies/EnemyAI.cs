@@ -128,7 +128,9 @@ public class EnemyAI : MonoBehaviour
 
         PlayerHealth health = player.GetComponent<PlayerHealth>();
 
-        if (health != null)
+        if (health != null && !health.IsDead)
+        {
             health.TakeDamage(attackDamage);
+        }
     }
 }
