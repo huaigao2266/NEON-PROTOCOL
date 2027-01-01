@@ -60,6 +60,12 @@ public class EnemyHealth : MonoBehaviour, IDamageable
 
         isDead = true;
         onDeath.Invoke();
+        // 通知游戏管理器，敌人死亡并增加击杀数
+        GameManager gameManager = FindObjectOfType<GameManager>();
+        if (gameManager != null)
+        {
+            gameManager.NotifyEnemyKilled();
+        }
 
         Debug.Log($"{gameObject.name} defeated.");
 
