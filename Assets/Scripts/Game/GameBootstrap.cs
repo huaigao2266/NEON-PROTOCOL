@@ -1,0 +1,207 @@
+using UnityEngine;
+
+/// <summary>
+/// 自动创建可运行的战斗原型场景。
+/// 适用于当前空场景骨架；若项目已有正式场景对象，可移除此自动启动脚本。
+/// </summary>
+public class GameBootstrap : MonoBehaviour
+{
+    private static GameBootstrap instance;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void CreatePrototype()
+    {
+        if (FindObjectOfType<GameBootstrap>() != null)
+            return;
+
+        new GameObject("NEON_GameBootstrap").AddComponent<GameBootstrap>();
+    }
+
+    private void Awake()
+    {
+        if (instance != null && instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        instance = this;
+        BuildArena();
+    }
+
+    private void BuildArena()
+    {
+        Time.timeScale = 1f;
+
+        CreateLighting();
+        CreateArenaFloor();
+        CreateCamera();
+
+        GameManager gameManager = new GameObject("GameManager").AddComponent<GameManager>();
+        gameManager.ConfigureTargetKillCount(10);
+
+        new GameObject("GameInputManager").AddComponent<GameInputManager>();
+
+        GameObject player = CreatePlayer();
+        CreateSpawner(player.transform);
+
+        new GameObject("GameHUD").AddComponent<GameHUD>();
+
+        Debug.Log("NEON PROTOCOL：程序化战斗原型场景初始化完成。");
+    }
+
+    private void CreateLighting()
+    {
+        RenderSettings.ambientLight = new Color(0.22f, 0.28f, 0.38f);
+        GameObject lightObject = new GameObject("NEON_KeyLight");
+        Light light = lightObject.AddComponent<Light>();
+        light.type = LightType.Directional;
+        light.intensity = 1.2f;
+        light.color = new Color(0.55f, 0.8f, 1f);
+        lightObject.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
+    }
+
+    private void CreateArenaFloor()
+    {
+        GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        floor.name = "Arena_Floor";
+        floor.transform.position = Vector3.zero;
+        floor.transform.localScale = new Vector3(6f, 1f, 6f);
+        ApplyMaterial(floor, new Color(0.025f, 0.04f, 0.075f), 0.2f);
+
+        CreateWall(new Vector3(0f, 1.5f, 30f), new Vector3(60f, 3f, 1f));
+        CreateWall(new Vector3(0f, 1.5f, -30f), new Vector3(60f, 3f, 1f));
+        CreateWall(new Vector3(30f, 1.5f, 0f), new Vector3(1f, 3f, 60f));
+        CreateWall(new Vector3(-30f, 1.5f, 0f), new Vector3(1f, 3f, 60f));
+
+        // 场地装饰：低矮霓虹障碍物，保留主要移动空间。
+        for (int i = 0; i < 8; i++)
+        {
+            float angle = i * Mathf.PI * 0.25f;
+            Vector3 position = new Vector3(
+                Mathf.Cos(angle) * 16f, 0.6f, Mathf.Sin(angle) * 16f);
+            GameObject block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            block.name = "Arena_Cover_" + i;
+            block.transform.position = position;
+            block.transform.localScale = new Vector3(2.5f, 1.2f, 2.5f);
+            ApplyMaterial(block, new Color(0.04f, 0.12f, 0.19f), 0.35f);
+        }
+    }
+
+    private void CreateWall(Vector3 position, Vector3 scale)
+    {
+        GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        wall.name = "Arena_Boundary";
+        wall.transform.position = position;
+        wall.transform.localScale = scale;
+        ApplyMaterial(wall, new Color(0.025f, 0.16f, 0.22f), 0.3f);
+    }
+
+    private GameObject CreatePlayer()
+    {
+        GameObject player = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        player.name = "Player";
+        player.tag = "Player";
+        player.transform.position = new Vector3(0f, 1f, 0f);
+        ApplyMaterial(player, new Color(0.05f, 0.75f, 1f), 0.45f);
+
+        Rigidbody body = player.AddComponent<Rigidbody>();
+        body.mass = 1f;
+        body.drag = 4f;
+        body.angularDrag = 8f;
+        body.constraints = RigidbodyConstraints.FreezeRotation;
+        body.interpolation = RigidbodyInterpolation.Interpolate;
+
+        player.AddComponent<PlayerHealth>();
+        player.AddComponent<PlayerController>();
+        player.AddComponent<PlayerWeapon>();
+        player.AddComponent<PlayerSkill>();
+
+        GameObject muzzle = new GameObject("Muzzle");
+        muzzle.transform.SetParent(player.transform, false);
+        muzzle.transform.localPosition = new Vector3(0f, 0.25f, 0.8f);
+
+        // 将枪口引用交给武器组件。
+        PlayerWeapon weapon = player.GetComponent<PlayerWeapon>();
+        SetPrivateField(weapon, "muzzle", muzzle.transform);
+
+        return player;
+    }
+
+    private void CreateSpawner(Transform player)
+    {
+        GameObject enemyPrefab = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        enemyPrefab.name = "Enemy_RuntimePrefab";
+        enemyPrefab.transform.position = new Vector3(0f, -100f, 0f);
+        ApplyMaterial(enemyPrefab, new Color(1f, 0.12f, 0.32f), 0.35f);
+
+        Rigidbody enemyBody = enemyPrefab.AddComponent<Rigidbody>();
+        enemyBody.mass = 1f;
+        enemyBody.drag = 3f;
+        enemyBody.angularDrag = 8f;
+        enemyBody.constraints = RigidbodyConstraints.FreezeRotation;
+        enemyBody.interpolation = RigidbodyInterpolation.Interpolate;
+
+        enemyPrefab.AddComponent<EnemyHealth>();
+        enemyPrefab.AddComponent<EnemyAI>();
+        enemyPrefab.SetActive(false);
+
+        GameObject spawnerObject = new GameObject("EnemySpawner");
+        spawnerObject.transform.position = Vector3.zero;
+        EnemySpawner spawner = spawnerObject.AddComponent<EnemySpawner>();
+        spawner.Configure(enemyPrefab, 10, 1.5f, 12f, 5, true);
+
+        // 运行时模板由 Spawner Instantiate；隐藏模板不参与物理和渲染。
+        enemyPrefab.hideFlags = HideFlags.HideInHierarchy;
+    }
+
+    private void CreateCamera()
+    {
+        Camera camera = Camera.main;
+        if (camera == null)
+        {
+            GameObject cameraObject = new GameObject("Main Camera");
+            cameraObject.tag = "MainCamera";
+            camera = cameraObject.AddComponent<Camera>();
+        }
+
+        camera.orthographic = true;
+        camera.orthographicSize = 19f;
+        camera.nearClipPlane = 0.1f;
+        camera.farClipPlane = 100f;
+        camera.backgroundColor = new Color(0.008f, 0.015f, 0.035f);
+        camera.transform.position = new Vector3(0f, 30f, -15f);
+        camera.transform.rotation = Quaternion.Euler(63f, 0f, 0f);
+    }
+
+    private void ApplyMaterial(GameObject target, Color color, float metallic)
+    {
+        Renderer renderer = target.GetComponent<Renderer>();
+        if (renderer == null)
+            return;
+
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null)
+            shader = Shader.Find("Standard");
+
+        Material material = new Material(shader);
+        material.color = color;
+        if (material.HasProperty("_Metallic"))
+            material.SetFloat("_Metallic", metallic);
+        renderer.material = material;
+    }
+
+    private void SetPrivateField(object target, string fieldName, object value)
+    {
+        if (target == null)
+            return;
+
+        var field = target.GetType().GetField(
+            fieldName,
+            System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.NonPublic);
+
+        if (field != null)
+            field.SetValue(target, value);
+    }
+}
