@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Events;
@@ -166,30 +167,52 @@ public class PlayerWeapon : MonoBehaviour
         FireRaycast();
     }
 
+    /// <summary>
+    /// 忽略玩家自身碰撞体，再按距离处理第一个外部命中。
+    /// 场景障碍物仍会阻挡射线，不会穿墙伤害敌人。
+    /// </summary>
     private void FireRaycast()
     {
         Transform origin = muzzle != null ? muzzle : transform;
-
-        if (!Physics.Raycast(
+        RaycastHit[] hits = Physics.RaycastAll(
             origin.position,
             origin.forward,
-            out RaycastHit hit,
             range,
             hitLayers,
-            QueryTriggerInteraction.Ignore))
-            return;
+            QueryTriggerInteraction.Ignore);
 
-        MonoBehaviour[] components = hit.collider.GetComponentsInParent<MonoBehaviour>();
-        foreach (MonoBehaviour component in components)
+        if (hits == null || hits.Length == 0)
         {
-            if (component is IDamageable target)
-            {
-                target.TakeDamage(damage);
-                break;
-            }
+            Debug.DrawRay(origin.position, origin.forward * range, Color.red, 0.15f);
+            return;
         }
 
-        Debug.DrawLine(origin.position, hit.point, Color.red, 0.2f);
+        Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+        foreach (RaycastHit hit in hits)
+        {
+            Transform hitTransform = hit.collider.transform;
+
+            // 排除玩家本体及其子物体（例如枪口）。
+            if (hitTransform == transform || hitTransform.IsChildOf(transform))
+                continue;
+
+            MonoBehaviour[] components = hit.collider.GetComponentsInParent<MonoBehaviour>();
+            foreach (MonoBehaviour component in components)
+            {
+                if (component is IDamageable target)
+                {
+                    target.TakeDamage(damage);
+                    break;
+                }
+            }
+
+            // 第一个外部碰撞体会阻挡射击；无论是否可伤害都不继续穿透。
+            Debug.DrawLine(origin.position, hit.point, Color.red, 0.2f);
+            return;
+        }
+
+        Debug.DrawRay(origin.position, origin.forward * range, Color.red, 0.15f);
     }
 
     private void OnReloadInput(InputAction.CallbackContext context)

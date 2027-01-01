@@ -13,6 +13,7 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField] private float spawnInterval = 1.5f;
     [SerializeField] private float spawnRadius = 12f;
     [SerializeField] private int maxAliveEnemies = 5;
+    [SerializeField] private float spawnHeight = 1f;
 
     [Header("生成状态")]
     [SerializeField] private bool spawnOnStart = true;
@@ -96,7 +97,7 @@ public class EnemySpawner : MonoBehaviour
     {
         Vector2 randomPoint = Random.insideUnitCircle * spawnRadius;
         Vector3 spawnPosition = transform.position +
-            new Vector3(randomPoint.x, 0f, randomPoint.y);
+            new Vector3(randomPoint.x, spawnHeight, randomPoint.y);
 
         GameObject enemy = Instantiate(enemyPrefab, spawnPosition, Quaternion.identity);
         enemy.name = "Enemy_" + spawnedCount.ToString("00");
