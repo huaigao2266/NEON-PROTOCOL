@@ -78,6 +78,14 @@ public class PlayerHealth : MonoBehaviour
         isDead = true;
         onDeath.Invoke();
 
+        // 通知游戏管理器：玩家死亡，结束当前游戏
+        GameManager gameManager = FindObjectOfType<GameManager>();
+
+        if (gameManager != null)
+        {
+            gameManager.NotifyPlayerDied();
+        }
+
         Debug.Log("NEON PROTOCOL: Player defeated.");
     }
 }
