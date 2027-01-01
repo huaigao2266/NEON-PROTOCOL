@@ -50,7 +50,20 @@ public class EnemySpawner : MonoBehaviour
     private void Start()
     {
         if (spawnOnStart)
+        {
+            GameManager gameManager = FindObjectOfType<GameManager>();
+
+            if (gameManager != null)
+            {
+                gameManager.BeginGame();
+            }
+            else
+            {
+                Debug.LogError("EnemySpawner: 场景中没有找到 GameManager！");
+            }
+
             StartSpawning();
+        }
     }
 
     // 开始生成敌人（已在生成或无预制体时不重复执行）
