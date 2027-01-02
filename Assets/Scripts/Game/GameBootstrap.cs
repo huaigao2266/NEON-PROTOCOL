@@ -231,9 +231,19 @@ public class GameBootstrap : MonoBehaviour
 
         GameObject visual = Instantiate(visualPrefab, root, false);
         visual.name = enemy ? "Enemy_AnimeSciFiVisual" : "Player_AnimeSciFiVisual";
-        visual.transform.localPosition = Vector3.zero;
+        // 中文注释：根胶囊中心离地约 1 米，真模型原点在脚底，向下对齐地面。
+        visual.transform.localPosition = new Vector3(0f, -1f, 0f);
         visual.transform.localRotation = Quaternion.identity;
-        visual.transform.localScale = Vector3.one;
+        visual.transform.localScale = Vector3.one * 1.05f;
+
+        // 中文注释：同一套二次元科幻模型用色调区分敌我，玩家青蓝、敌人红。
+        TintVisual(visual, enemy
+            ? new Color(1f, 0.45f, 0.45f)
+            : new Color(0.7f, 0.9f, 1f));
+
+        // 中文注释：带骨骼真模型由骨骼驱动摆动，不再叠加程序化几何体外观。
+        NeonRigAnimator rigAnimator = visual.AddComponent<NeonRigAnimator>();
+        rigAnimator.Configure(enemy);
 
         // 视觉资源只负责模型/骨骼/动画，不允许其碰撞体干扰现有战斗物理。
         Collider[] visualColliders = visual.GetComponentsInChildren<Collider>(true);
@@ -246,6 +256,26 @@ public class GameBootstrap : MonoBehaviour
 
         Debug.Log("NEON CHARACTER: loaded " + resourcePath, visual);
         return true;
+    }
+
+    // 中文注释：克隆模型材质并乘上敌我色调，保留原贴图，不改共享材质资产。
+    private void TintVisual(GameObject visual, Color tint)
+    {
+        Renderer[] renderers = visual.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Material[] materials = renderers[i].materials;
+            for (int j = 0; j < materials.Length; j++)
+            {
+                if (materials[j] == null)
+                    continue;
+                if (materials[j].HasProperty("_BaseColor"))
+                    materials[j].SetColor("_BaseColor", tint);
+                else if (materials[j].HasProperty("_Color"))
+                    materials[j].SetColor("_Color", tint);
+            }
+            renderers[i].materials = materials;
+        }
     }
 
     private void CreateVisualPart(Transform parent, string partName, PrimitiveType type, Vector3 localPosition, Vector3 localScale, Color color, float metallic)

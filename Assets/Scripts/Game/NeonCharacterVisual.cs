@@ -356,6 +356,8 @@ public class NeonCharacterVisual : MonoBehaviour
 public class NeonCharacterVisualInstaller : MonoBehaviour
 {
     private float nextScanTime;
+    // 中文注释：记录已配置数值的真模型敌人，避免重复扫描重置其血量。
+    private readonly HashSet<int> configuredRigEnemies = new HashSet<int>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void CreateInstaller()
@@ -381,6 +383,9 @@ public class NeonCharacterVisualInstaller : MonoBehaviour
         GameObject player = GameObject.FindGameObjectWithTag("Player");
         if (player == null || player.GetComponent<NeonCharacterVisual>() != null)
             return;
+        // 中文注释：已挂载带骨骼真模型时不再叠加程序化外观，避免遮挡或禁用其渲染器。
+        if (player.GetComponentInChildren<SkinnedMeshRenderer>(true) != null)
+            return;
         player.AddComponent<NeonCharacterVisual>().Build(NeonCharacterKind.Player);
         Debug.Log("NEON美术第一阶段：玩家装甲模型已生成。", player);
     }
@@ -393,6 +398,13 @@ public class NeonCharacterVisualInstaller : MonoBehaviour
             GameObject enemy = enemies[i].gameObject;
             if (enemy.GetComponent<NeonCharacterVisual>() != null)
                 continue;
+            // 中文注释：敌人已使用带骨骼真模型时跳过程序化外观，只保留数值差异配置。
+            if (enemy.GetComponentInChildren<SkinnedMeshRenderer>(true) != null)
+            {
+                if (configuredRigEnemies.Add(enemy.GetInstanceID()))
+                    ConfigureEnemyStats(enemy, KindForSpawn(ParseSpawnIndex(enemy.name)));
+                continue;
+            }
 
             int spawnIndex = ParseSpawnIndex(enemy.name);
             NeonCharacterKind kind = KindForSpawn(spawnIndex);
