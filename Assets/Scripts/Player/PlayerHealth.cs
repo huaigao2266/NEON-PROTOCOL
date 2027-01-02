@@ -23,11 +23,6 @@ public class PlayerHealth : MonoBehaviour
     // 是否已死亡
     private bool isDead;
 
-    [Header("受伤保护")]
-    [SerializeField] private float spawnInvulnerability = 6f;
-    [SerializeField] private float damageCooldown = 0.65f;
-    private float invulnerableUntil;
-    private float nextDamageTime;
     // 中文注释：无敌截止时间（开局保护与受击无敌共用）。
     private float invulnerableUntil;
 
