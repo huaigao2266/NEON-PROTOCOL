@@ -112,7 +112,9 @@ public class GameBootstrap : MonoBehaviour
         player.name = "Player";
         player.tag = "Player";
         player.transform.position = new Vector3(0f, 1f, 0f);
-        ApplyMaterial(player, new Color(0.05f, 0.75f, 1f), 0.45f);
+        Renderer rootRenderer = player.GetComponent<Renderer>();
+        if (rootRenderer != null) rootRenderer.enabled = false;
+        BuildCharacterVisual(player.transform, false);
 
         Rigidbody body = player.AddComponent<Rigidbody>();
         body.mass = 1f;
@@ -142,7 +144,9 @@ public class GameBootstrap : MonoBehaviour
         GameObject enemyPrefab = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         enemyPrefab.name = "Enemy_RuntimePrefab";
         enemyPrefab.transform.position = new Vector3(0f, -100f, 0f);
-        ApplyMaterial(enemyPrefab, new Color(1f, 0.12f, 0.32f), 0.35f);
+        Renderer enemyRootRenderer = enemyPrefab.GetComponent<Renderer>();
+        if (enemyRootRenderer != null) enemyRootRenderer.enabled = false;
+        BuildCharacterVisual(enemyPrefab.transform, true);
 
         Rigidbody enemyBody = enemyPrefab.AddComponent<Rigidbody>();
         enemyBody.mass = 1f;
@@ -192,46 +196,59 @@ public class GameBootstrap : MonoBehaviour
             0.12f);
     }
 
-    // 中文注释：材质模板放在 Assets/Resources，构建时必然打包，
-    // 其引用的 Standard shader 不会被剥离，避免品红色（shader 丢失）问题。
-    // 不能再用 Shader.Find 临时找 shader：未被任何资产引用的 shader 会被构建剥离。
-    private static Material arenaMaterialTemplate;
 
+    private void BuildCharacterVisual(Transform root, bool enemy)
+    {
+        Color primary = enemy ? new Color(1f, 0.12f, 0.28f) : new Color(0.04f, 0.72f, 1f);
+        Color secondary = enemy ? new Color(0.24f, 0.025f, 0.07f) : new Color(0.025f, 0.12f, 0.24f);
+        Color glow = enemy ? new Color(1f, 0.42f, 0.05f) : new Color(0.2f, 1f, 1f);
+        CreateVisualPart(root, "Armored_Torso", PrimitiveType.Capsule, new Vector3(0f, 0.05f, 0f), new Vector3(0.72f, 0.82f, 0.42f), primary, 0.35f);
+        CreateVisualPart(root, "Helmet", PrimitiveType.Sphere, new Vector3(0f, 0.78f, 0.02f), new Vector3(0.48f, 0.48f, 0.46f), secondary, 0.25f);
+        CreateVisualPart(root, "Visor", PrimitiveType.Cube, new Vector3(0f, 0.82f, 0.225f), new Vector3(0.38f, 0.105f, 0.035f), glow, 0.1f);
+        CreateVisualPart(root, "Left_Shoulder", PrimitiveType.Sphere, new Vector3(-0.48f, 0.35f, 0f), new Vector3(0.3f, 0.34f, 0.34f), secondary, 0.4f);
+        CreateVisualPart(root, "Right_Shoulder", PrimitiveType.Sphere, new Vector3(0.48f, 0.35f, 0f), new Vector3(0.3f, 0.34f, 0.34f), secondary, 0.4f);
+        CreateVisualPart(root, "Left_Leg", PrimitiveType.Capsule, new Vector3(-0.2f, -0.55f, 0f), new Vector3(0.24f, 0.55f, 0.27f), secondary, 0.2f);
+        CreateVisualPart(root, "Right_Leg", PrimitiveType.Capsule, new Vector3(0.2f, -0.55f, 0f), new Vector3(0.24f, 0.55f, 0.27f), secondary, 0.2f);
+        CreateVisualPart(root, "Back_Energy_Core", PrimitiveType.Cube, new Vector3(0f, 0.12f, -0.27f), new Vector3(0.28f, 0.5f, 0.12f), glow, 0.1f);
+        CreateVisualPart(root, "Weapon", PrimitiveType.Cube, new Vector3(0.42f, 0.02f, 0.48f), new Vector3(0.16f, 0.16f, 0.72f), secondary, 0.3f);
+    }
+
+    private void CreateVisualPart(Transform parent, string partName, PrimitiveType type, Vector3 localPosition, Vector3 localScale, Color color, float metallic)
+    {
+        GameObject part = GameObject.CreatePrimitive(type);
+        part.name = partName;
+        part.transform.SetParent(parent, false);
+        part.transform.localPosition = localPosition;
+        part.transform.localRotation = Quaternion.identity;
+        part.transform.localScale = localScale;
+        Collider collider = part.GetComponent<Collider>();
+        if (collider != null) Destroy(collider);
+        ApplyMaterial(part, color, metallic);
+    }
+
+    // URP runtime materials; avoid Standard Shader under URP.
     private void ApplyMaterial(GameObject target, Color color, float metallic)
     {
         Renderer renderer = target.GetComponent<Renderer>();
-        if (renderer == null)
-            return;
-
-        if (arenaMaterialTemplate == null)
-            arenaMaterialTemplate = Resources.Load<Material>("NeonArenaMaterial");
-
-        Material material;
-        if (arenaMaterialTemplate != null)
+        if (renderer == null) return;
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Simple Lit");
+        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (shader == null)
         {
-            material = new Material(arenaMaterialTemplate);
-        }
-        else if (renderer.sharedMaterial != null)
-        {
-            // 中文注释：模板缺失时克隆图元默认材质兜底，绝不新建无 shader 材质。
-            Debug.LogError("NEON RENDER ERROR: NeonArenaMaterial not found in Resources.", target);
-            material = new Material(renderer.sharedMaterial);
-        }
-        else
-        {
-            Debug.LogError("NEON RENDER ERROR: no material template available.", target);
+            Debug.LogError("NEON RENDER ERROR: URP shader not found; check the active URP pipeline.", target);
             return;
         }
-
-        if (material.HasProperty("_BaseColor"))
-            material.SetColor("_BaseColor", color);
-        if (material.HasProperty("_Color"))
-            material.SetColor("_Color", color);
-        if (material.HasProperty("_Metallic"))
-            material.SetFloat("_Metallic", metallic);
-        if (material.HasProperty("_Glossiness"))
-            material.SetFloat("_Glossiness", 0.55f);
-
+        Material material = new Material(shader);
+        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+        if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+        if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", metallic);
+        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.55f);
+        if (material.HasProperty("_EmissionColor"))
+        {
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor", color * 0.35f);
+        }
         renderer.material = material;
     }
 
