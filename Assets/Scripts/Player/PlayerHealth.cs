@@ -24,7 +24,7 @@ public class PlayerHealth : MonoBehaviour
     private bool isDead;
 
     // 中文注释：无敌截止时间（开局保护与受击无敌共用）。
-    private float invulnerableUntil;
+    private float playerProtectionEndsAt;
 
     // 对外只读：当前生命值
     public float CurrentHealth => currentHealth;
@@ -38,7 +38,7 @@ public class PlayerHealth : MonoBehaviour
     {
         maxHealth = Mathf.Max(1f, maxHealth);
         currentHealth = maxHealth;
-        invulnerableUntil = Time.time + Mathf.Max(0f, spawnProtectionSeconds);
+        playerProtectionEndsAt = Time.time + Mathf.Max(0f, spawnProtectionSeconds);
         Debug.Log("NEON PROTECTION: spawn protection " + spawnProtectionSeconds + "s");
         onHealthChanged ??= new UnityEvent<float, float>();
         onDeath ??= new UnityEvent();
@@ -51,9 +51,9 @@ public class PlayerHealth : MonoBehaviour
             return;
 
         // 中文注释：保护期内不受伤害；受击后进入短暂无敌，拉开敌人攻击节奏。
-        if (Time.time < invulnerableUntil)
+        if (Time.time < playerProtectionEndsAt)
             return;
-        invulnerableUntil = Time.time + Mathf.Max(0f, hitInvulnerabilitySeconds);
+        playerProtectionEndsAt = Time.time + Mathf.Max(0f, hitInvulnerabilitySeconds);
 
         currentHealth = Mathf.Max(0f, currentHealth - damage);
         onHealthChanged.Invoke(currentHealth, maxHealth);
