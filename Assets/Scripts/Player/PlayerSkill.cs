@@ -80,9 +80,11 @@ public class PlayerSkill : MonoBehaviour
         Renderer renderer = pulse.GetComponent<Renderer>();
         // 中文注释：同上，克隆默认材质，避免构建剥离 Shader。
         Material material = new Material(renderer.sharedMaterial);
-        material.color = new Color(0.05f, 0.8f, 1f, 0.35f);
-        material.SetFloat("_Surface", 1f);
-        material.SetFloat("_AlphaClip", 0f);
+        Color pulseColor = new Color(0.05f, 0.8f, 1f, 0.35f);
+        material.color = pulseColor;
+        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", pulseColor);
+        if (material.HasProperty("_Surface")) material.SetFloat("_Surface", 1f);
+        if (material.HasProperty("_AlphaClip")) material.SetFloat("_AlphaClip", 0f);
         material.renderQueue = 3000;
         renderer.material = material;
 
