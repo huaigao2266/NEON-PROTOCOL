@@ -61,6 +61,20 @@ if ! grep -F "程序化战斗原型场景初始化完成" emulator-artifacts/log
   echo "Combat scene initialization was not confirmed. See logcat.txt and foreground.txt."
   exit 1
 fi
+# Treat render/physics failures as test failures; a successful scene transition alone is insufficient.
+if grep -E "NEON RENDER ERROR|Can't add component because class" emulator-artifacts/logcat.txt; then
+  echo "Detected missing shader or physics component errors."
+  exit 1
+fi
+# Both imported character prefabs must be loaded; fallback geometry is not an acceptable art pass.
+if ! grep -F "NEON CHARACTER: loaded Characters/PlayerVisual" emulator-artifacts/logcat.txt; then
+  echo "Player FBX prefab was not loaded."
+  exit 1
+fi
+if ! grep -F "NEON CHARACTER: loaded Characters/EnemyVisual" emulator-artifacts/logcat.txt; then
+  echo "Enemy FBX prefab was not loaded."
+  exit 1
+fi
 if cmp -s emulator-artifacts/neon-menu.png emulator-artifacts/neon-combat.png; then
   echo "Warning: screenshots are identical despite transition logs; inspect captured images."
 fi
