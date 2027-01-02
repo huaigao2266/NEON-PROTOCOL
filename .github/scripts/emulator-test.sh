@@ -21,8 +21,14 @@ if [ -f emulator-artifacts/window_dump.xml ]; then
 fi
 adb shell screencap -p /sdcard/neon-menu.png
 adb pull /sdcard/neon-menu.png emulator-artifacts/neon-menu.png
-# 中文注释：点击屏幕右侧开始任务区域后截图战斗画面
-adb shell input tap 1700 450
+# 中文注释：开始任务按钮在截图(2560x1440)中位于右侧蓝色区域，中心约(2125,552)，即宽83%、高38%处；按实际分辨率换算点击，避免旧坐标(1700,450)落在按钮外
+SIZE=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
+W=${SIZE%x*}; H=${SIZE#*x}
+# 中文注释：横屏时宽大于高；若取到竖屏尺寸则交换
+if [ -n "$W" ] && [ -n "$H" ] && [ "$W" -lt "$H" ]; then T=$W; W=$H; H=$T; fi
+TAP_X=$(( ${W:-2560} * 83 / 100 )); TAP_Y=$(( ${H:-1440} * 38 / 100 ))
+echo "中文注释：屏幕 ${W}x${H}，点击开始任务坐标 ${TAP_X},${TAP_Y}" | tee emulator-artifacts/tap.log
+adb shell input tap "$TAP_X" "$TAP_Y"
 sleep 15
 adb shell screencap -p /sdcard/neon-combat.png
 adb pull /sdcard/neon-combat.png emulator-artifacts/neon-combat.png
