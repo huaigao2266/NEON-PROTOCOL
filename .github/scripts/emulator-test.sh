@@ -8,26 +8,38 @@ adb wait-for-device
 adb shell getprop ro.build.version.sdk | tee emulator-artifacts/sdk.txt || true
 adb install -r build/Android/NEON_PROTOCOL.apk | tee emulator-artifacts/install.log
 adb logcat -c
-# 中文注释：上一轮进程在 JNI_OnLoad 后自发 SIG9 退出（模拟器冷启动竞态），
-# 启动后轮询进程存活，死了就重拉，最多 3 次；仍失败才判测试失败。
+# 中文注释：不再自动重启应用。旧逻辑在失败后 force-stop，可能覆盖真正退出原因并制造额外 SIGKILL。
+# 单次启动后持续观察 45 秒；一旦进程退出，立即保存全部 logcat、Activity exit-info 与系统状态。
+adb logcat -b all -c
+adb shell am force-stop com.neon.protocol || true
+adb shell am start -W -n com.neon.protocol/com.unity3d.player.UnityPlayerActivity | tee emulator-artifacts/launch.log
 LAUNCHED=0
-for attempt in 1 2 3; do
-  adb shell am force-stop com.neon.protocol || true
-  adb shell am start -W -n com.neon.protocol/com.unity3d.player.UnityPlayerActivity | tee -a emulator-artifacts/launch.log
-  for i in $(seq 1 15); do
-    sleep 2
-    if adb shell pidof com.neon.protocol > /dev/null 2>&1; then sleep 5; if adb shell pidof com.neon.protocol > /dev/null 2>&1; then LAUNCHED=1; break; fi; fi
-  done
-  if [ "$LAUNCHED" = "1" ]; then echo "Launch attempt $attempt alive." | tee -a emulator-artifacts/launch.log; break; fi
-  echo "Launch attempt $attempt died, retrying." | tee -a emulator-artifacts/launch.log
-  sleep 5
+for i in $(seq 1 45); do
+  sleep 1
+  PID=$(adb shell pidof com.neon.protocol | tr -d '\r' || true)
+  if [ -n "$PID" ]; then LAUNCHED=1; break; fi
 done
 if [ "$LAUNCHED" != "1" ]; then
-  adb logcat -d > emulator-artifacts/logcat.txt || true
-  echo "Application died on every launch attempt."
+  adb logcat -b all -d > emulator-artifacts/logcat.txt || true
+  adb shell dumpsys activity exit-info com.neon.protocol > emulator-artifacts/exit-info.txt 2>&1 || true
+  adb shell dumpsys activity activities > emulator-artifacts/foreground.txt 2>&1 || true
+  adb shell dumpsys package com.neon.protocol > emulator-artifacts/package-state.txt 2>&1 || true
+  echo "Application process never became available after launch."
   exit 1
 fi
-sleep 12
+
+# 中文注释：进程出现后再观察 45 秒，避免只因短暂创建 PID 就判定启动成功。
+for i in $(seq 1 45); do
+  sleep 1
+  PID=$(adb shell pidof com.neon.protocol | tr -d '\r' || true)
+  if [ -z "$PID" ]; then
+    adb logcat -b all -d > emulator-artifacts/logcat.txt || true
+    adb shell dumpsys activity exit-info com.neon.protocol > emulator-artifacts/exit-info.txt 2>&1 || true
+    adb shell dumpsys activity activities > emulator-artifacts/foreground.txt 2>&1 || true
+    echo "Application process exited during the 45-second stability window."
+    exit 1
+  fi
+done
 
 SIZE=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
 W=${SIZE%x*}
@@ -59,8 +71,9 @@ adb shell screencap -p /sdcard/neon-combat.png
 adb pull /sdcard/neon-combat.png emulator-artifacts/neon-combat.png
 
 # 中文注释：无论测试成功或失败，都先保存诊断材料。
-adb logcat -d > emulator-artifacts/logcat.txt || true
+adb logcat -b all -d > emulator-artifacts/logcat.txt || true
 adb shell pidof com.neon.protocol > emulator-artifacts/pid.txt || true
+adb shell dumpsys activity exit-info com.neon.protocol > emulator-artifacts/exit-info.txt 2>&1 || true
 adb shell dumpsys activity activities > emulator-artifacts/foreground.txt || true
 
 if grep -E "FATAL EXCEPTION|AndroidRuntime.*com.neon.protocol|Process com.neon.protocol.*died" emulator-artifacts/logcat.txt; then
