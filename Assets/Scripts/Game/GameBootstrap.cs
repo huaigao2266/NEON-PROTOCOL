@@ -192,44 +192,47 @@ public class GameBootstrap : MonoBehaviour
             0.12f);
     }
 
+    // 中文注释：材质模板放在 Assets/Resources，构建时必然打包，
+    // 其引用的 Standard shader 不会被剥离，避免品红色（shader 丢失）问题。
+    // 不能再用 Shader.Find 临时找 shader：未被任何资产引用的 shader 会被构建剥离。
+    private static Material arenaMaterialTemplate;
+
     private void ApplyMaterial(GameObject target, Color color, float metallic)
     {
         Renderer renderer = target.GetComponent<Renderer>();
         if (renderer == null)
             return;
 
-        // 中文注释：当前仓库没有提交 URP Pipeline Asset / GraphicsSettings 配置，
-        // 因此 Android 实际运行在 Unity Built-in Render Pipeline。
-        // Built-in 管线必须使用 Standard；只有明确启用 SRP 时才尝试 URP Lit。
-        bool usingScriptablePipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null;
-        string shaderName = usingScriptablePipeline
-            ? "Universal Render Pipeline/Lit"
-            : "Standard";
+        if (arenaMaterialTemplate == null)
+            arenaMaterialTemplate = Resources.Load<Material>("NeonArenaMaterial");
 
-        Shader shader = Shader.Find(shaderName);
-        if (shader == null && usingScriptablePipeline)
-            shader = Shader.Find("Universal Render Pipeline/Simple Lit");
-
-        if (shader == null)
+        Material material;
+        if (arenaMaterialTemplate != null)
         {
-            Debug.LogError(
-                "NEON RENDER ERROR: Required shader unavailable. Pipeline=" +
-                (usingScriptablePipeline ? "SRP" : "Built-in") +
-                ", requested=" + shaderName,
-                target);
+            material = new Material(arenaMaterialTemplate);
+        }
+        else if (renderer.sharedMaterial != null)
+        {
+            // 中文注释：模板缺失时克隆图元默认材质兜底，绝不新建无 shader 材质。
+            Debug.LogError("NEON RENDER ERROR: NeonArenaMaterial not found in Resources.", target);
+            material = new Material(renderer.sharedMaterial);
+        }
+        else
+        {
+            Debug.LogError("NEON RENDER ERROR: no material template available.", target);
             return;
         }
 
-        Material material = new Material(shader);
         if (material.HasProperty("_BaseColor"))
             material.SetColor("_BaseColor", color);
         if (material.HasProperty("_Color"))
             material.SetColor("_Color", color);
         if (material.HasProperty("_Metallic"))
             material.SetFloat("_Metallic", metallic);
+        if (material.HasProperty("_Glossiness"))
+            material.SetFloat("_Glossiness", 0.55f);
 
         renderer.material = material;
-        Debug.Log("NEON RENDER OK: " + target.name + " uses " + shader.name);
     }
 
     private void SetPrivateField(object target, string fieldName, object value)

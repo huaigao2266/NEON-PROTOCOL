@@ -14,6 +14,11 @@ public class TouchControlsUI : MonoBehaviour
 {
     private const float StickRange = 120f;
     private static TouchControlsUI instance;
+    // 中文注释：圆形霓虹贴图只生成一次并缓存，避免每次创建按键都重复生成纹理。
+    private static Sprite stickBaseSprite;
+    private static Sprite stickKnobSprite;
+    private static Sprite cyanButtonSprite;
+    private static Sprite fireButtonSprite;
 
     private void Awake()
     {
@@ -135,7 +140,7 @@ public class TouchControlsUI : MonoBehaviour
 
         CreateButton(canvas.transform, "FireButton", "射击",
             new Vector2(0.91f, 0.34f), new Vector2(116f, 116f),
-            "<Gamepad>/rightTrigger");
+            "<Gamepad>/rightTrigger", true);
 
         CreateButton(canvas.transform, "DodgeButton", "闪避",
             new Vector2(0.83f, 0.10f), new Vector2(88f, 88f),
@@ -171,7 +176,13 @@ public class TouchControlsUI : MonoBehaviour
         rect.sizeDelta = new Vector2(220f, 220f);
 
         Image background = stickObject.GetComponent<Image>();
-        background.color = new Color(0.1f, 0.8f, 1f, 0.22f);
+        // 中文注释：摇杆底座改圆形半透明霓虹环，不再是方块。
+        if (stickBaseSprite == null)
+            stickBaseSprite = CreateNeonCircleSprite(
+                new Color(0.15f, 0.85f, 1f, 0.75f),
+                new Color(0.02f, 0.25f, 0.45f, 0.18f), 0.055f);
+        background.sprite = stickBaseSprite;
+        background.color = Color.white;
         background.raycastTarget = true;
 
         OnScreenStick stick = stickObject.AddComponent<OnScreenStick>();
@@ -194,7 +205,13 @@ public class TouchControlsUI : MonoBehaviour
         knob.sizeDelta = new Vector2(76f, 76f);
 
         Image knobImage = knobObject.GetComponent<Image>();
-        knobImage.color = new Color(0.2f, 0.9f, 1f, 0.8f);
+        // 中文注释：摇杆帽改圆形半透明霓虹钮。
+        if (stickKnobSprite == null)
+            stickKnobSprite = CreateNeonCircleSprite(
+                new Color(0.55f, 0.97f, 1f, 0.95f),
+                new Color(0.05f, 0.65f, 0.95f, 0.55f), 0.09f);
+        knobImage.sprite = stickKnobSprite;
+        knobImage.color = Color.white;
         knobImage.raycastTarget = false;
 
         // 视觉反馈监听与 OnScreenStick 的输入处理并行，不再重复写入输入值。
@@ -203,7 +220,7 @@ public class TouchControlsUI : MonoBehaviour
 
     private void CreateButton(
         Transform parent, string objectName, string label,
-        Vector2 anchor, Vector2 size, string controlPath)
+        Vector2 anchor, Vector2 size, string controlPath, bool isFire = false)
     {
         GameObject buttonObject = new GameObject(
             objectName,
@@ -221,7 +238,24 @@ public class TouchControlsUI : MonoBehaviour
         rect.sizeDelta = size;
 
         Image image = buttonObject.GetComponent<Image>();
-        image.color = new Color(0.05f, 0.65f, 0.9f, 0.68f);
+        // 中文注释：按键改圆形半透明霓虹环；射击键用品红环与功能键区分。
+        if (isFire)
+        {
+            if (fireButtonSprite == null)
+                fireButtonSprite = CreateNeonCircleSprite(
+                    new Color(1f, 0.25f, 0.65f, 0.95f),
+                    new Color(0.45f, 0.04f, 0.28f, 0.38f), 0.075f);
+            image.sprite = fireButtonSprite;
+        }
+        else
+        {
+            if (cyanButtonSprite == null)
+                cyanButtonSprite = CreateNeonCircleSprite(
+                    new Color(0.15f, 0.9f, 1f, 0.95f),
+                    new Color(0.02f, 0.3f, 0.55f, 0.38f), 0.075f);
+            image.sprite = cyanButtonSprite;
+        }
+        image.color = Color.white;
         image.raycastTarget = true;
 
         OnScreenButton button = buttonObject.AddComponent<OnScreenButton>();
@@ -244,8 +278,52 @@ public class TouchControlsUI : MonoBehaviour
         text.text = label;
         text.font = ChineseFont.Get();
         text.fontSize = 25;
+        text.fontStyle = FontStyle.Bold;
         text.alignment = TextAnchor.MiddleCenter;
         text.color = Color.white;
         text.raycastTarget = false;
+        // 中文注释：文字加深色描边，半透明底上也看得清。
+        Outline outline = textObject.AddComponent<Outline>();
+        outline.effectColor = new Color(0f, 0.1f, 0.2f, 0.9f);
+        outline.effectDistance = new Vector2(1.5f, -1.5f);
+    }
+
+    // 中文注释：程序生成圆形霓虹贴图（亮环 + 半透明填充 + 抗锯齿边缘），
+    // 不依赖外部图片资源，构建时不会丢图。
+    private static Sprite CreateNeonCircleSprite(Color ringColor, Color fillColor, float ringWidthRatio)
+    {
+        const int size = 256;
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color[] pixels = new Color[size * size];
+        float center = (size - 1) * 0.5f;
+        float radius = center;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x - center) / radius;
+                float dy = (y - center) / radius;
+                float distance = Mathf.Sqrt(dx * dx + dy * dy);
+                Color color;
+                if (distance >= 1f)
+                {
+                    color = Color.clear;
+                }
+                else
+                {
+                    // 外边缘 3% 范围内淡出，消除锯齿。
+                    float edgeAlpha = Mathf.Clamp01((1f - distance) / 0.03f);
+                    float ringMix = Mathf.Clamp01(
+                        (distance - (1f - ringWidthRatio)) / 0.02f);
+                    color = Color.Lerp(fillColor, ringColor, ringMix);
+                    color.a *= edgeAlpha;
+                }
+                pixels[y * size + x] = color;
+            }
+        }
+        texture.SetPixels(pixels);
+        texture.Apply();
+        return Sprite.Create(texture, new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f), 100f);
     }
 }
