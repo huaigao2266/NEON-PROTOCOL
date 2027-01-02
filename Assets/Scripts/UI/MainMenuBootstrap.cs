@@ -25,21 +25,10 @@ public class MainMenuBootstrap : MonoBehaviour
 
     private void CreateEventSystem()
     {
-        EventSystem eventSystem = FindObjectOfType<EventSystem>();
-        if (eventSystem == null)
-        {
-            GameObject eventObject = new GameObject("EventSystem", typeof(EventSystem));
-            eventSystem = eventObject.GetComponent<EventSystem>();
-        }
-
-        // InputSystemUIInputModule 不会在所有运行时创建场景中自动绑定 UI Actions。
-        // 未绑定时画面正常显示，但触屏/鼠标点击不会触发 Button.onClick。
-        InputSystemUIInputModule uiModule = eventSystem.GetComponent<InputSystemUIInputModule>();
-        if (uiModule == null)
-            uiModule = eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
-
-        uiModule.AssignDefaultActions();
-        eventSystem.sendNavigationEvents = true;
+        if (FindObjectOfType<EventSystem>() != null) return;
+        GameObject eventObject = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+        // 中文注释：运行时创建的输入模块必须显式赋默认动作，否则触屏点击不生效
+        eventObject.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
     }
 
     private void BuildMenu()
@@ -174,7 +163,7 @@ public class MainMenuBootstrap : MonoBehaviour
         go.transform.SetParent(parent, false);
         RectTransform rect = go.GetComponent<RectTransform>();
         rect.anchorMin = anchorMin; rect.anchorMax = anchorMax; rect.offsetMin = rect.offsetMax = Vector2.zero;
-        Image image = go.GetComponent<Image>(); image.color = color; image.raycastTarget = objectName == "Background";
+        Image image = go.GetComponent<Image>(); image.color = color; image.raycastTarget = false; // 中文注释：背景不拦截点击，避免挡住按钮
         return image;
     }
 
