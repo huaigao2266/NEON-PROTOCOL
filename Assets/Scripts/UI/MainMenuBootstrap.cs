@@ -113,7 +113,7 @@ public class MainMenuBootstrap : MonoBehaviour
         startButtonRect = startButton.GetComponent<RectTransform>();
         CreateButton(buttons, "设置", new Vector2(0.5f, 0.52f), false, ShowSettings);
         CreateButton(buttons, "退出", new Vector2(0.5f, 0.26f), false, () => Application.Quit());
-        EventSystem.current?.SetSelectedGameObject(start.gameObject);
+        EventSystem.current?.SetSelectedGameObject(startButton.gameObject); // 中文注释：默认选中开始按钮
 
         BuildSettingsPanel(canvasObject.transform);
     }
