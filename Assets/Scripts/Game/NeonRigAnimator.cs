@@ -16,6 +16,7 @@ public class NeonRigAnimator : MonoBehaviour
     }
 
     private readonly List<BonePose> bones = new List<BonePose>();
+    private readonly List<BonePose> armBones = new List<BonePose>();
     private Rigidbody rootBody;
     private Transform hips;
     private Vector3 hipsRestPosition;
@@ -34,6 +35,7 @@ public class NeonRigAnimator : MonoBehaviour
     private void CollectBones()
     {
         bones.Clear();
+        armBones.Clear();
         Transform[] all = GetComponentsInChildren<Transform>(true);
         for (int i = 0; i < all.Length; i++)
         {
@@ -76,17 +78,20 @@ public class NeonRigAnimator : MonoBehaviour
             if (amount <= 0f)
                 continue;
 
-            bones.Add(new BonePose
+            BonePose pose = new BonePose
             {
                 Bone = all[i],
                 RestRotation = all[i].localRotation,
                 SwingAxis = sign,
                 SwingAmount = amount,
                 PhaseOffset = offset
-            });
+            };
+            bones.Add(pose);
+            if (n.Contains("upperarm") || (n.Contains("arm") && !n.Contains("fore") && !n.Contains("lower")))
+                armBones.Add(pose);
         }
 
-        Debug.Log("NEON RIG: 已绑定骨骼 " + bones.Count + " 根（" +
+        Debug.Log("NEON RIG: 已绑定骨骼 " + bones.Count + " 根，识别上臂 " + armBones.Count + " 根（" +
             (enemy ? "敌人" : "玩家") + "），模型为带骨骼真模型。", this);
     }
 
@@ -112,7 +117,16 @@ public class NeonRigAnimator : MonoBehaviour
                 pose.SwingAmount * pose.SwingAxis * blend;
             // 呼吸式待机微动，静止时也不完全僵硬。
             angle += Mathf.Sin(Time.time * 1.7f + pose.PhaseOffset) * 1.2f;
-            pose.Bone.localRotation = pose.RestRotation *
+            Quaternion restPose = pose.RestRotation;
+            string boneName = pose.Bone.name.ToLowerInvariant();
+            if (boneName.Contains("upperarm") ||
+                (boneName.Contains("arm") && !boneName.Contains("fore") && !boneName.Contains("lower")))
+            {
+                // 让双臂从导入资源的 T Pose 向身体两侧自然下垂，再叠加跑步摆臂。
+                float side = pose.SwingAxis < 0f ? -1f : 1f;
+                restPose = restPose * Quaternion.AngleAxis(48f * side, Vector3.forward);
+            }
+            pose.Bone.localRotation = restPose *
                 Quaternion.AngleAxis(angle, Vector3.right);
         }
 
