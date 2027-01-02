@@ -1,0 +1,6 @@
+<linker>
+  <!-- Runtime scene construction uses GameObject.CreatePrimitive and physics colliders.
+       Preserve the Physics module wrappers so IL2CPP/linker stripping cannot remove
+       collider types that Unity creates dynamically at runtime. -->
+  <assembly fullname="UnityEngine.PhysicsModule" preserve="all" />
+</linker>
