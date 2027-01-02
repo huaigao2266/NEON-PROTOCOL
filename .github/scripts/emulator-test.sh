@@ -7,6 +7,18 @@ adb install -r build/Android/NEON_PROTOCOL.apk | tee emulator-artifacts/install.
 adb logcat -c
 adb shell am start -n com.neon.protocol/com.unity3d.player.UnityPlayerActivity | tee emulator-artifacts/launch.log
 sleep 20
+# 中文注释：先点掉安卓全屏提示框的 Got it，避免挡住开始任务按钮
+adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
+adb pull /sdcard/window_dump.xml emulator-artifacts/window_dump.xml >/dev/null 2>&1 || true
+if [ -f emulator-artifacts/window_dump.xml ]; then
+  BOUNDS=$(grep -o 'text="Got it"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' emulator-artifacts/window_dump.xml | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | head -1)
+  if [ -n "$BOUNDS" ]; then
+    X1=$(echo "$BOUNDS" | sed -E 's/\[([0-9]+),.*/\1/'); Y1=$(echo "$BOUNDS" | sed -E 's/\[[0-9]+,([0-9]+).*/\1/')
+    X2=$(echo "$BOUNDS" | sed -E 's/.*\]\[([0-9]+),.*/\1/'); Y2=$(echo "$BOUNDS" | sed -E 's/.*,[0-9]+\]\[[0-9]+,([0-9]+)\]/\1/')
+    adb shell input tap $(( (X1+X2)/2 )) $(( (Y1+Y2)/2 ))
+    sleep 2
+  fi
+fi
 adb shell screencap -p /sdcard/neon-menu.png
 adb pull /sdcard/neon-menu.png emulator-artifacts/neon-menu.png
 # 中文注释：点击屏幕右侧开始任务区域后截图战斗画面
