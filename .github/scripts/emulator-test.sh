@@ -4,10 +4,30 @@ set -euo pipefail
 mkdir -p emulator-artifacts
 
 adb wait-for-device
+# 中文注释：记录模拟器实际 API 级别，镜像不匹配时日志可直接定位。
+adb shell getprop ro.build.version.sdk | tee emulator-artifacts/sdk.txt || true
 adb install -r build/Android/NEON_PROTOCOL.apk | tee emulator-artifacts/install.log
 adb logcat -c
-adb shell am start -n com.neon.protocol/com.unity3d.player.UnityPlayerActivity | tee emulator-artifacts/launch.log
-sleep 20
+# 中文注释：上一轮进程在 JNI_OnLoad 后自发 SIG9 退出（模拟器冷启动竞态），
+# 启动后轮询进程存活，死了就重拉，最多 3 次；仍失败才判测试失败。
+LAUNCHED=0
+for attempt in 1 2 3; do
+  adb shell am force-stop com.neon.protocol || true
+  adb shell am start -W -n com.neon.protocol/com.unity3d.player.UnityPlayerActivity | tee -a emulator-artifacts/launch.log
+  for i in $(seq 1 15); do
+    sleep 2
+    if adb shell pidof com.neon.protocol > /dev/null 2>&1; then sleep 5; if adb shell pidof com.neon.protocol > /dev/null 2>&1; then LAUNCHED=1; break; fi; fi
+  done
+  if [ "$LAUNCHED" = "1" ]; then echo "Launch attempt $attempt alive." | tee -a emulator-artifacts/launch.log; break; fi
+  echo "Launch attempt $attempt died, retrying." | tee -a emulator-artifacts/launch.log
+  sleep 5
+done
+if [ "$LAUNCHED" != "1" ]; then
+  adb logcat -d > emulator-artifacts/logcat.txt || true
+  echo "Application died on every launch attempt."
+  exit 1
+fi
+sleep 12
 
 SIZE=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
 W=${SIZE%x*}

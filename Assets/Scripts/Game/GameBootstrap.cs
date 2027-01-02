@@ -61,12 +61,16 @@ public class GameBootstrap : MonoBehaviour
 
     private void CreateLighting()
     {
-        RenderSettings.ambientLight = new Color(0.22f, 0.28f, 0.38f);
+        // 中文注释：项目没有 URP 管线资产，走内置管线；环境光压暗避免战斗画面过曝成浅蓝。
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.10f, 0.13f, 0.20f);
+        RenderSettings.fog = false;
+        RenderSettings.skybox = null;
         GameObject lightObject = new GameObject("NEON_KeyLight");
         Light light = lightObject.AddComponent<Light>();
         light.type = LightType.Directional;
-        light.intensity = 1.2f;
-        light.color = new Color(0.55f, 0.8f, 1f);
+        light.intensity = 0.75f;
+        light.color = new Color(0.75f, 0.85f, 1f);
         lightObject.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
     }
 
@@ -76,7 +80,7 @@ public class GameBootstrap : MonoBehaviour
         floor.name = "Arena_Floor";
         floor.transform.position = Vector3.zero;
         floor.transform.localScale = new Vector3(6f, 1f, 6f);
-        ApplyMaterial(floor, new Color(0.08f, 0.14f, 0.24f), 0.2f);
+        ApplyMaterial(floor, new Color(0.045f, 0.08f, 0.14f), 0.15f);
 
         CreateWall(new Vector3(0f, 1.5f, 30f), new Vector3(60f, 3f, 1f));
         CreateWall(new Vector3(0f, 1.5f, -30f), new Vector3(60f, 3f, 1f));
@@ -179,7 +183,8 @@ public class GameBootstrap : MonoBehaviour
         }
 
         camera.orthographic = true;
-        camera.orthographicSize = 19f;
+        // 中文注释：正交尺寸 19 时人物只有几个像素，拉近到 9.5 让真模型可辨认。
+        camera.orthographicSize = 9.5f;
         camera.nearClipPlane = 0.1f;
         camera.farClipPlane = 100f;
         camera.clearFlags = CameraClearFlags.SolidColor;
@@ -192,7 +197,7 @@ public class GameBootstrap : MonoBehaviour
 
         follow.Configure(
             playerTarget,
-            new Vector3(0f, 30f, -15f),
+            new Vector3(0f, 17f, -8.5f),
             0.12f);
     }
 
@@ -234,7 +239,7 @@ public class GameBootstrap : MonoBehaviour
         // 中文注释：根胶囊中心离地约 1 米，真模型原点在脚底，向下对齐地面。
         visual.transform.localPosition = new Vector3(0f, -1f, 0f);
         visual.transform.localRotation = Quaternion.identity;
-        visual.transform.localScale = Vector3.one * 1.05f;
+        visual.transform.localScale = Vector3.one * 1.3f; // 中文注释：真模型约1.7米，放大到约2.2米与胶囊碰撞体匹配
 
         // 中文注释：同一套二次元科幻模型用色调区分敌我，玩家青蓝、敌人红。
         TintVisual(visual, enemy
@@ -269,32 +274,11 @@ public class GameBootstrap : MonoBehaviour
             {
                 if (materials[j] == null)
                     continue;
-                // 中文注释：FBX 导入材质默认 Standard shader，在 URP 下会变粉色；
-                // 换成 URP Lit 并迁移贴图，保留原外观。
-                if (materials[j].shader != null &&
-                    materials[j].shader.name.StartsWith("Standard"))
-                {
-                    Texture albedo = materials[j].mainTexture;
-                    Texture emissive = materials[j].HasProperty("_EmissionMap")
-                        ? materials[j].GetTexture("_EmissionMap") : null;
-                    Shader urp = Shader.Find("Universal Render Pipeline/Lit");
-                    if (urp != null)
-                    {
-                        materials[j].shader = urp;
-                        if (albedo != null && materials[j].HasProperty("_BaseMap"))
-                            materials[j].SetTexture("_BaseMap", albedo);
-                        if (emissive != null && materials[j].HasProperty("_EmissionMap"))
-                        {
-                            materials[j].SetTexture("_EmissionMap", emissive);
-                            materials[j].EnableKeyword("_EMISSION");
-                            materials[j].SetColor("_EmissionColor", Color.white);
-                        }
-                    }
-                }
-                if (materials[j].HasProperty("_BaseColor"))
-                    materials[j].SetColor("_BaseColor", tint);
-                else if (materials[j].HasProperty("_Color"))
+                // 中文注释：无 URP 管线资产时保留 FBX 的 Standard 材质，换 URP Lit 会过曝/变色。
+                if (materials[j].HasProperty("_Color"))
                     materials[j].SetColor("_Color", tint);
+                if (materials[j].HasProperty("_EmissionColor"))
+                    materials[j].SetColor("_EmissionColor", Color.black);
             }
             renderers[i].materials = materials;
         }
@@ -313,31 +297,37 @@ public class GameBootstrap : MonoBehaviour
         ApplyMaterial(part, color, metallic);
     }
 
-    // URP runtime materials; avoid Standard Shader under URP.
+    // 中文注释：项目未配置 URP 管线资产，运行时材质必须用内置 Standard；
+    // 此前优先 URP Lit 导致战斗画面整体过曝成浅蓝。优先克隆 Resources 真实材质资产防剥离。
     private void ApplyMaterial(GameObject target, Color color, float metallic)
     {
         Renderer renderer = target.GetComponent<Renderer>();
         if (renderer == null) return;
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Simple Lit");
-        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
-        // Built-in Standard is a safe fallback when no URP Render Pipeline Asset is assigned.
-        // This project currently has the URP package installed but no serialized URP pipeline asset.
-        if (shader == null) shader = Shader.Find("Standard");
-        if (shader == null)
+        Material template = Resources.Load<Material>("NeonArenaMaterial");
+        Material material;
+        if (template != null)
         {
-            Debug.LogError("NEON RENDER ERROR: no compatible Lit/Standard shader is available.", target);
-            return;
+            material = new Material(template);
         }
-        Material material = new Material(shader);
-        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+        else
+        {
+            Shader shader = Shader.Find("Standard");
+            if (shader == null) shader = Shader.Find("Mobile/Diffuse");
+            if (shader == null)
+            {
+                Debug.LogError("NEON RENDER ERROR: no Standard shader is available.", target);
+                return;
+            }
+            material = new Material(shader);
+        }
         if (material.HasProperty("_Color")) material.SetColor("_Color", color);
-        if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", metallic);
-        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.55f);
+        if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", Mathf.Min(metallic, 0.35f));
+        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.3f);
         if (material.HasProperty("_EmissionColor"))
         {
+            // 中文注释：自发光只留微弱霓虹感，过强会把暗色场地洗成浅蓝。
             material.EnableKeyword("_EMISSION");
-            material.SetColor("_EmissionColor", color * 0.35f);
+            material.SetColor("_EmissionColor", color * 0.12f);
         }
         renderer.material = material;
     }
