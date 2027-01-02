@@ -217,7 +217,7 @@ public class TouchControlsUI : MonoBehaviour
 
         Text text = textObject.GetComponent<Text>();
         text.text = label;
-        text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        text.font = ChineseFont.Get();
         text.fontSize = 25;
         text.alignment = TextAnchor.MiddleCenter;
         text.color = Color.white;
