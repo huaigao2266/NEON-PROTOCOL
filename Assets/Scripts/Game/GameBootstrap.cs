@@ -199,6 +199,9 @@ public class GameBootstrap : MonoBehaviour
 
     private void BuildCharacterVisual(Transform root, bool enemy)
     {
+        // 优先使用真正导入的角色预制体；资源未就绪时才使用原型几何体兜底。
+        if (TryAttachCharacterPrefab(root, enemy))
+            return;
         Color primary = enemy ? new Color(1f, 0.12f, 0.28f) : new Color(0.04f, 0.72f, 1f);
         Color secondary = enemy ? new Color(0.24f, 0.025f, 0.07f) : new Color(0.025f, 0.12f, 0.24f);
         Color glow = enemy ? new Color(1f, 0.42f, 0.05f) : new Color(0.2f, 1f, 1f);
@@ -211,6 +214,38 @@ public class GameBootstrap : MonoBehaviour
         CreateVisualPart(root, "Right_Leg", PrimitiveType.Capsule, new Vector3(0.2f, -0.55f, 0f), new Vector3(0.24f, 0.55f, 0.27f), secondary, 0.2f);
         CreateVisualPart(root, "Back_Energy_Core", PrimitiveType.Cube, new Vector3(0f, 0.12f, -0.27f), new Vector3(0.28f, 0.5f, 0.12f), glow, 0.1f);
         CreateVisualPart(root, "Weapon", PrimitiveType.Cube, new Vector3(0.42f, 0.02f, 0.48f), new Vector3(0.16f, 0.16f, 0.72f), secondary, 0.3f);
+    }
+
+    private bool TryAttachCharacterPrefab(Transform root, bool enemy)
+    {
+        string resourcePath = enemy
+            ? "Characters/EnemyVisual"
+            : "Characters/PlayerVisual";
+        GameObject visualPrefab = Resources.Load<GameObject>(resourcePath);
+        if (visualPrefab == null)
+        {
+            Debug.LogWarning("NEON CHARACTER: missing Resources/" + resourcePath +
+                ". Prefab visual fallback will be used.", root);
+            return false;
+        }
+
+        GameObject visual = Instantiate(visualPrefab, root, false);
+        visual.name = enemy ? "Enemy_AnimeSciFiVisual" : "Player_AnimeSciFiVisual";
+        visual.transform.localPosition = Vector3.zero;
+        visual.transform.localRotation = Quaternion.identity;
+        visual.transform.localScale = Vector3.one;
+
+        // 视觉资源只负责模型/骨骼/动画，不允许其碰撞体干扰现有战斗物理。
+        Collider[] visualColliders = visual.GetComponentsInChildren<Collider>(true);
+        foreach (Collider visualCollider in visualColliders)
+            Destroy(visualCollider);
+
+        Animator animator = visual.GetComponentInChildren<Animator>(true);
+        if (animator != null)
+            animator.applyRootMotion = false;
+
+        Debug.Log("NEON CHARACTER: loaded " + resourcePath, visual);
+        return true;
     }
 
     private void CreateVisualPart(Transform parent, string partName, PrimitiveType type, Vector3 localPosition, Vector3 localScale, Color color, float metallic)
