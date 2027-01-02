@@ -89,7 +89,7 @@ public class GameInputManager : MonoBehaviour
         InputActionAsset asset = ScriptableObject.CreateInstance<InputActionAsset>();
         InputActionMap map = new InputActionMap("Gameplay");
 
-        InputAction move = map.AddAction("Move", InputActionType.Value, expectedControlType: "Vector2");
+        InputAction move = map.AddAction("Move", InputActionType.Value, expectedControlLayout: "Vector2");
         move.AddCompositeBinding("2DVector")
             .With("Up", "<Keyboard>/w")
             .With("Down", "<Keyboard>/s")
@@ -97,7 +97,7 @@ public class GameInputManager : MonoBehaviour
             .With("Right", "<Keyboard>/d");
         move.AddBinding("<Gamepad>/leftStick");
 
-        InputAction aim = map.AddAction("Aim", InputActionType.Value, expectedControlType: "Vector2");
+        InputAction aim = map.AddAction("Aim", InputActionType.Value, expectedControlLayout: "Vector2");
         aim.AddBinding("<Gamepad>/rightStick");
 
         InputAction dodge = map.AddAction("Dodge", InputActionType.Button);
