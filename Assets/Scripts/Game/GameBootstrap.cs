@@ -67,7 +67,7 @@ public class GameBootstrap : MonoBehaviour
         floor.name = "Arena_Floor";
         floor.transform.position = Vector3.zero;
         floor.transform.localScale = new Vector3(6f, 1f, 6f);
-        ApplyMaterial(floor, new Color(0.025f, 0.04f, 0.075f), 0.2f);
+        ApplyMaterial(floor, new Color(0.08f, 0.14f, 0.24f), 0.2f);
 
         CreateWall(new Vector3(0f, 1.5f, 30f), new Vector3(60f, 3f, 1f));
         CreateWall(new Vector3(0f, 1.5f, -30f), new Vector3(60f, 3f, 1f));
@@ -169,7 +169,8 @@ public class GameBootstrap : MonoBehaviour
         camera.orthographicSize = 19f;
         camera.nearClipPlane = 0.1f;
         camera.farClipPlane = 100f;
-        camera.backgroundColor = new Color(0.008f, 0.015f, 0.035f);
+        camera.clearFlags = CameraClearFlags.SolidColor;
+        camera.backgroundColor = new Color(0.03f, 0.07f, 0.14f);
         camera.transform.rotation = Quaternion.Euler(63f, 0f, 0f);
 
         CameraFollow follow = camera.GetComponent<CameraFollow>();
@@ -188,12 +189,12 @@ public class GameBootstrap : MonoBehaviour
         if (renderer == null)
             return;
 
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader == null)
-            shader = Shader.Find("Standard");
-
-        Material material = new Material(shader);
+        // 中文注释：构建中未被引用的 Shader 会被剥离，Shader.Find 可能返回空并中断初始化；
+        // 改用图元自带默认材质克隆，保证真机一定能渲染。
+        Material material = new Material(renderer.sharedMaterial);
         material.color = color;
+        if (material.HasProperty("_BaseColor"))
+            material.SetColor("_BaseColor", color);
         if (material.HasProperty("_Metallic"))
             material.SetFloat("_Metallic", metallic);
         renderer.material = material;

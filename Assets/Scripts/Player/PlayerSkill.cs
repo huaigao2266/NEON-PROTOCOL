@@ -78,15 +78,8 @@ public class PlayerSkill : MonoBehaviour
             Destroy(collider);
 
         Renderer renderer = pulse.GetComponent<Renderer>();
-        Shader pulseShader = Shader.Find("Universal Render Pipeline/Lit");
-        if (pulseShader == null)
-            pulseShader = Shader.Find("Standard");
-        if (pulseShader == null)
-        {
-            Destroy(pulse);
-            yield break;
-        }
-        Material material = new Material(pulseShader);
+        // 中文注释：同上，克隆默认材质，避免构建剥离 Shader。
+        Material material = new Material(renderer.sharedMaterial);
         material.color = new Color(0.05f, 0.8f, 1f, 0.35f);
         material.SetFloat("_Surface", 1f);
         material.SetFloat("_AlphaClip", 0f);
