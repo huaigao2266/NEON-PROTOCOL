@@ -146,6 +146,17 @@ public class GameBootstrap : MonoBehaviour
         ApplyMaterial(strip, color, 0.05f);
     }
 
+    private void CreateArenaGridLine(string objectName, Vector3 position, Vector3 scale)
+    {
+        GameObject line = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        line.name = objectName;
+        line.transform.position = position;
+        line.transform.localScale = scale;
+        Collider collider = line.GetComponent<Collider>();
+        if (collider != null) Destroy(collider);
+        ApplyMaterial(line, new Color(0.025f, 0.34f, 0.48f), 0.12f);
+    }
+
     private void CreateWall(Vector3 position, Vector3 scale)
     {
         GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
