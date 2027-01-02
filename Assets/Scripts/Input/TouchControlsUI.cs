@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.OnScreen;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Android 横屏触屏控制层。
@@ -16,6 +17,13 @@ public class TouchControlsUI : MonoBehaviour
 
     private void Awake()
     {
+        // 中文注释：触屏层只允许在战斗场景存在，避免在主菜单拦截按钮点击。
+        if (SceneManager.GetActiveScene().name != "Combat")
+        {
+            Destroy(gameObject);
+            return;
+        }
+
         if (instance != null && instance != this)
         {
             Destroy(gameObject);
@@ -30,16 +38,33 @@ public class TouchControlsUI : MonoBehaviour
         }
 
         DontDestroyOnLoad(gameObject);
+        // 中文注释：跨场景保留对象，但只在战斗场景显示和接收触摸。
+        SceneManager.sceneLoaded += OnSceneLoaded;
         Screen.orientation = ScreenOrientation.LandscapeLeft;
 
         SetupEventSystem();
         CreateCanvas();
     }
 
+    private void OnDestroy()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        if (instance == this)
+            instance = null;
+    }
+
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        // 中文注释：回到主菜单等非战斗场景时隐藏触屏层，防止遮挡菜单按钮。
+        gameObject.SetActive(scene.name == "Combat");
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
     {
-        if (!Application.isMobilePlatform || instance != null)
+        // 中文注释：主菜单不生成触屏层，只在进入战斗场景后生成。
+        if (!Application.isMobilePlatform || instance != null ||
+            SceneManager.GetActiveScene().name != "Combat")
             return;
 
         TouchControlsUI existing = FindObjectOfType<TouchControlsUI>();

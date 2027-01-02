@@ -37,15 +37,21 @@ sleep 15
 
 adb shell screencap -p /sdcard/neon-combat.png
 adb pull /sdcard/neon-combat.png emulator-artifacts/neon-combat.png
-if cmp -s emulator-artifacts/neon-menu.png emulator-artifacts/neon-combat.png; then
-  echo "Menu and post-start screenshots are identical; the Start Task transition was not verified."
-  exit 1
-fi
 
-adb logcat -d > emulator-artifacts/logcat.txt
+# 中文注释：先导出 logcat、进程和前台 Activity，再做截图校验，保证失败时也有诊断产物。
+adb logcat -d > emulator-artifacts/logcat.txt || true
+adb shell pidof com.neon.protocol > emulator-artifacts/pid.txt || true
+adb shell dumpsys activity activities > emulator-artifacts/foreground.txt || true
 if grep -E "FATAL EXCEPTION|AndroidRuntime.*com.neon.protocol|Process com.neon.protocol.*died" emulator-artifacts/logcat.txt; then
   echo "Detected application crash."
   exit 1
 fi
-adb shell pidof com.neon.protocol > emulator-artifacts/pid.txt || { echo "Application process is not running."; exit 1; }
+if [ ! -s emulator-artifacts/pid.txt ]; then
+  echo "Application process is not running."
+  exit 1
+fi
+if cmp -s emulator-artifacts/neon-menu.png emulator-artifacts/neon-combat.png; then
+  echo "Menu and post-start screenshots are identical; the Start Task transition was not verified."
+  exit 1
+fi
 echo "Emulator install, launch, and visual menu-to-combat transition checks passed."
