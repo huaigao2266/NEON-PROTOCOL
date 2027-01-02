@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 自动创建可运行的战斗原型场景。
@@ -11,6 +12,10 @@ public class GameBootstrap : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void CreatePrototype()
     {
+        // 中文注释：主菜单不生成战斗场景，点击开始进入 Combat 后才生成。
+        if (SceneManager.GetActiveScene().name != "Combat")
+            return;
+
         if (FindObjectOfType<GameBootstrap>() != null)
             return;
 
@@ -46,6 +51,10 @@ public class GameBootstrap : MonoBehaviour
         CreateSpawner(player.transform);
 
         new GameObject("GameHUD").AddComponent<GameHUD>();
+
+        // 中文注释：进入战斗场景后再创建触屏控制，避免遮挡主菜单。
+        if (Application.isMobilePlatform && FindObjectOfType<TouchControlsUI>() == null)
+            new GameObject("NEON_TouchControls").AddComponent<TouchControlsUI>();
 
         Debug.Log("NEON PROTOCOL：程序化战斗原型场景初始化完成。");
     }
