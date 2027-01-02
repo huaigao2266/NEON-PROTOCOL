@@ -18,7 +18,7 @@ public class MainMenuBootstrap : MonoBehaviour
     {
         Screen.orientation = ScreenOrientation.LandscapeLeft; // 中文注释：Unity 2022.3 中 Landscape 已过时，改用 LandscapeLeft
         Time.timeScale = 1f;
-        font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        font = ChineseFont.Get(); // 中文注释：动态中文字体，避免缺字
         CreateEventSystem();
         BuildMenu();
     }
@@ -45,13 +45,13 @@ public class MainMenuBootstrap : MonoBehaviour
         AddRectAccent(canvasObject.transform, new Vector2(0.69f, 0.12f), new Vector2(0.28f, 0.004f), new Color(1f, 0.12f, 0.36f, 0.8f));
         AddRectAccent(canvasObject.transform, new Vector2(0.05f, 0.15f), new Vector2(0.38f, 0.003f), new Color(0.05f, 0.85f, 1f, 0.35f));
 
-        CreateText(canvasObject.transform, "Eyebrow", "CLASSIFIED // NEON DIVISION", 24, new Color(0.25f, 0.85f, 1f), TextAnchor.MiddleLeft,
+        CreateText(canvasObject.transform, "Eyebrow", "机密档案 // 霓虹行动组", 24, new Color(0.25f, 0.85f, 1f), TextAnchor.MiddleLeft,
             new Vector2(0.09f, 0.77f), new Vector2(0.55f, 0.06f));
-        CreateText(canvasObject.transform, "Title", "NEON\nPROTOCOL", 92, Color.white, TextAnchor.MiddleLeft,
+        CreateText(canvasObject.transform, "Title", "霓虹\n协议", 92, Color.white, TextAnchor.MiddleLeft,
             new Vector2(0.085f, 0.43f), new Vector2(0.58f, 0.34f), FontStyle.Bold);
-        CreateText(canvasObject.transform, "Subtitle", "THE CITY IS NOT YOURS ANYMORE.", 25, new Color(1f, 0.22f, 0.42f), TextAnchor.MiddleLeft,
+        CreateText(canvasObject.transform, "Subtitle", "这座城市，不再属于你。", 25, new Color(1f, 0.22f, 0.42f), TextAnchor.MiddleLeft,
             new Vector2(0.09f, 0.35f), new Vector2(0.55f, 0.05f));
-        CreateText(canvasObject.transform, "BuildLabel", "ANDROID EDITION  //  v0.1.0", 18, new Color(0.48f, 0.58f, 0.68f), TextAnchor.MiddleLeft,
+        CreateText(canvasObject.transform, "BuildLabel", "安卓版  //  v0.1.0", 18, new Color(0.48f, 0.58f, 0.68f), TextAnchor.MiddleLeft,
             new Vector2(0.09f, 0.08f), new Vector2(0.45f, 0.04f));
 
         Transform buttons = new GameObject("MenuButtons", typeof(RectTransform)).transform;
@@ -62,9 +62,9 @@ public class MainMenuBootstrap : MonoBehaviour
         buttonRoot.offsetMin = Vector2.zero;
         buttonRoot.offsetMax = Vector2.zero;
 
-        Button start = CreateButton(buttons, "START MISSION", new Vector2(0.5f, 0.78f), true, StartGame);
-        CreateButton(buttons, "SETTINGS", new Vector2(0.5f, 0.52f), false, ShowSettings);
-        CreateButton(buttons, "QUIT", new Vector2(0.5f, 0.26f), false, () => Application.Quit());
+        Button start = CreateButton(buttons, "开始任务", new Vector2(0.5f, 0.78f), true, StartGame);
+        CreateButton(buttons, "设置", new Vector2(0.5f, 0.52f), false, ShowSettings);
+        CreateButton(buttons, "退出", new Vector2(0.5f, 0.26f), false, () => Application.Quit());
         EventSystem.current?.SetSelectedGameObject(start.gameObject);
 
         BuildSettingsPanel(canvasObject.transform);
@@ -79,9 +79,9 @@ public class MainMenuBootstrap : MonoBehaviour
         panel.anchorMax = new Vector2(0.72f, 0.82f);
         panel.offsetMin = panel.offsetMax = Vector2.zero;
         settingsPanel.GetComponent<Image>().color = new Color(0.015f, 0.04f, 0.08f, 0.98f);
-        CreateText(settingsPanel.transform, "SettingsTitle", "SYSTEM SETTINGS", 42, Color.white, TextAnchor.MiddleCenter,
+        CreateText(settingsPanel.transform, "SettingsTitle", "系统设置", 42, Color.white, TextAnchor.MiddleCenter,
             new Vector2(0.08f, 0.72f), new Vector2(0.84f, 0.16f), FontStyle.Bold);
-        volumeValue = CreateText(settingsPanel.transform, "VolumeValue", "MASTER VOLUME  100%", 26, new Color(0.25f, 0.85f, 1f), TextAnchor.MiddleCenter,
+        volumeValue = CreateText(settingsPanel.transform, "VolumeValue", "主音量  100%", 26, new Color(0.25f, 0.85f, 1f), TextAnchor.MiddleCenter,
             new Vector2(0.1f, 0.48f), new Vector2(0.8f, 0.12f));
         Slider slider = CreateSlider(settingsPanel.transform);
         slider.value = masterVolume;
@@ -89,9 +89,9 @@ public class MainMenuBootstrap : MonoBehaviour
         {
             masterVolume = value;
             AudioListener.volume = value;
-            volumeValue.text = "MASTER VOLUME  " + Mathf.RoundToInt(value * 100f) + "%";
+            volumeValue.text = "主音量  " + Mathf.RoundToInt(value * 100f) + "%";
         });
-        CreateButton(settingsPanel.transform, "BACK", new Vector2(0.5f, 0.18f), true, HideSettings);
+        CreateButton(settingsPanel.transform, "返回", new Vector2(0.5f, 0.18f), true, HideSettings);
         settingsPanel.SetActive(false);
     }
 

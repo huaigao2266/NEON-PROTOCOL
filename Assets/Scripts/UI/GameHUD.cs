@@ -37,18 +37,18 @@ public class GameHUD : MonoBehaviour
         int ammo = playerWeapon != null ? playerWeapon.CurrentAmmo : 0;
         int capacity = playerWeapon != null ? playerWeapon.MagazineCapacity : 0;
 
-        statusText.text = "NEON PROTOCOL  //  COMBAT ZONE";
+        statusText.text = "霓虹协议  //  战斗区域";
         statsText.text =
-            $"HP  {hp:0}/{maxHp:0}       AMMO  {ammo}/{capacity}       KILLS  {gameManager.KillCount}/{gameManager.TargetKillCount}";
+            $"生命  {hp:0}/{maxHp:0}       弹药  {ammo}/{capacity}       击杀  {gameManager.KillCount}/{gameManager.TargetKillCount}";
 
-        hintText.text = "MOVE  左摇杆    AIM  右摇杆    FIRE  射击    A  闪避    X  换弹    RB  技能";
+        hintText.text = "移动  左摇杆    瞄准  右摇杆    射击    闪避    换弹    技能";
 
         if (gameManager.CurrentState == GameManager.GameState.Victory)
-            resultText.text = "MISSION COMPLETE";
+            resultText.text = "任务完成";
         else if (gameManager.CurrentState == GameManager.GameState.GameOver)
-            resultText.text = "SYSTEM FAILURE";
+            resultText.text = "系统失效";
         else if (gameManager.CurrentState == GameManager.GameState.Paused)
-            resultText.text = "PAUSED";
+            resultText.text = "已暂停";
         else
             resultText.text = "";
     }
@@ -104,7 +104,7 @@ public class GameHUD : MonoBehaviour
         rect.offsetMax = Vector2.zero;
 
         Text text = textObject.GetComponent<Text>();
-        text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        text.font = ChineseFont.Get(); // 中文注释：动态中文字体，避免缺字
         text.fontSize = fontSize;
         text.alignment = alignment;
         text.color = new Color(0.35f, 0.95f, 1f, 1f);
