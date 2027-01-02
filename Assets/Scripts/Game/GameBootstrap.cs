@@ -321,9 +321,12 @@ public class GameBootstrap : MonoBehaviour
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Universal Render Pipeline/Simple Lit");
         if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+        // Built-in Standard is a safe fallback when no URP Render Pipeline Asset is assigned.
+        // This project currently has the URP package installed but no serialized URP pipeline asset.
+        if (shader == null) shader = Shader.Find("Standard");
         if (shader == null)
         {
-            Debug.LogError("NEON RENDER ERROR: URP shader not found; check the active URP pipeline.", target);
+            Debug.LogError("NEON RENDER ERROR: no compatible Lit/Standard shader is available.", target);
             return;
         }
         Material material = new Material(shader);
