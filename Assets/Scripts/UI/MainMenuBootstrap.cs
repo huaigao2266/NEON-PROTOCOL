@@ -25,10 +25,27 @@ public class MainMenuBootstrap : MonoBehaviour
 
     private void CreateEventSystem()
     {
-        if (FindObjectOfType<EventSystem>() != null) return;
-        GameObject eventObject = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
-        // 中文注释：运行时创建的输入模块必须显式赋默认动作，否则触屏点击不生效
-        eventObject.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
+        // 中文注释：不能因为场景中已有 EventSystem 就直接返回；
+        // 必须确保它使用新版 Input System 的 UI 输入模块，否则触屏点击不会进入 UGUI。
+        EventSystem eventSystem = FindObjectOfType<EventSystem>();
+        if (eventSystem == null)
+        {
+            GameObject eventObject = new GameObject("EventSystem");
+            eventSystem = eventObject.AddComponent<EventSystem>();
+        }
+
+        // 移除可能残留的旧输入模块，避免两个模块争抢 UI 输入。
+        var legacyModule = eventSystem.GetComponent<StandaloneInputModule>();
+        if (legacyModule != null)
+            Destroy(legacyModule);
+
+        InputSystemUIInputModule uiModule = eventSystem.GetComponent<InputSystemUIInputModule>();
+        if (uiModule == null)
+            uiModule = eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
+
+        uiModule.AssignDefaultActions();
+        eventSystem.sendNavigationEvents = true;
+        Debug.Log("NEON MENU: EventSystem ready; InputSystemUIInputModule=" + uiModule.enabled);
     }
 
     private void BuildMenu()
@@ -174,12 +191,23 @@ public class MainMenuBootstrap : MonoBehaviour
 
     private void StartGame()
     {
+        Debug.Log("NEON MENU: Start button click received.");
+
         if (!Application.CanStreamedLevelBeLoaded(CombatScene))
         {
-            Debug.LogError("NEON PROTOCOL: Combat scene is missing from Build Settings.");
+            Debug.LogError("NEON MENU ERROR: Combat scene cannot be loaded. Check Build Settings.");
             return;
         }
-        SceneManager.LoadScene(CombatScene);
+
+        Debug.Log("NEON MENU: Loading Combat scene...");
+        try
+        {
+            SceneManager.LoadSceneAsync(CombatScene, LoadSceneMode.Single);
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError("NEON MENU ERROR: Combat scene load threw exception: " + exception);
+        }
     }
 
     private void ShowSettings() { settingsPanel.SetActive(true); }
