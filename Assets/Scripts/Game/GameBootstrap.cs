@@ -90,7 +90,7 @@ public class GameBootstrap : MonoBehaviour
         floor.name = "Arena_Floor";
         floor.transform.position = Vector3.zero;
         floor.transform.localScale = new Vector3(6f, 1f, 6f);
-        ApplyMaterial(floor, new Color(0.13f, 0.20f, 0.30f), 0.08f);
+        ApplyMaterial(floor, new Color(0.025f, 0.045f, 0.085f), 0.08f);
         CreateNeonGrid(); // 中文注释：地面霓虹网格，强化赛博朋克战场辨识度
 
         CreateWall(new Vector3(0f, 1.5f, 30f), new Vector3(60f, 3f, 1f));
@@ -124,15 +124,15 @@ public class GameBootstrap : MonoBehaviour
         for (int i = -3; i <= 3; i++)
         {
             CreateNeonStrip(new Vector3(i * 8f, 0.03f, 0f),
-                new Vector3(0.18f, 0.05f, 56f), i == 0 ? magenta : cyan);
+                new Vector3(0.075f, 0.025f, 56f), i == 0 ? magenta : cyan);
             CreateNeonStrip(new Vector3(0f, 0.03f, i * 8f),
-                new Vector3(56f, 0.05f, 0.18f), i == 0 ? magenta : cyan);
+                new Vector3(56f, 0.025f, 0.075f), i == 0 ? magenta : cyan);
         }
         // 中文注释：四面墙顶部霓虹边线，勾勒战场边界。
-        CreateNeonStrip(new Vector3(0f, 3.05f, 30f), new Vector3(60f, 0.15f, 0.15f), cyan);
-        CreateNeonStrip(new Vector3(0f, 3.05f, -30f), new Vector3(60f, 0.15f, 0.15f), magenta);
-        CreateNeonStrip(new Vector3(30f, 3.05f, 0f), new Vector3(0.15f, 0.15f, 60f), cyan);
-        CreateNeonStrip(new Vector3(-30f, 3.05f, 0f), new Vector3(0.15f, 0.15f, 60f), magenta);
+        CreateNeonStrip(new Vector3(0f, 3.05f, 30f), new Vector3(60f, 0.07f, 0.07f), cyan);
+        CreateNeonStrip(new Vector3(0f, 3.05f, -30f), new Vector3(60f, 0.07f, 0.07f), magenta);
+        CreateNeonStrip(new Vector3(30f, 3.05f, 0f), new Vector3(0.07f, 0.07f, 60f), cyan);
+        CreateNeonStrip(new Vector3(-30f, 3.05f, 0f), new Vector3(0.07f, 0.07f, 60f), magenta);
     }
 
     private void CreateNeonStrip(Vector3 position, Vector3 scale, Color color)
@@ -222,7 +222,7 @@ public class GameBootstrap : MonoBehaviour
         GameObject spawnerObject = new GameObject("EnemySpawner");
         spawnerObject.transform.position = Vector3.zero;
         EnemySpawner spawner = spawnerObject.AddComponent<EnemySpawner>();
-        spawner.Configure(enemyPrefab, 10, 2.5f, 16f, 4, true); // 中文注释：刷怪间隔拉长、半径加大、同屏上限降到4，缓解开局围殴
+        spawner.Configure(enemyPrefab, 10, 3.0f, 9.5f, 3, true); // 中文注释：刷怪间隔拉长、半径加大、同屏上限降到4，缓解开局围殴
 
         // 运行时模板由 Spawner Instantiate；隐藏模板不参与物理和渲染。
         enemyPrefab.hideFlags = HideFlags.HideInHierarchy;
@@ -240,7 +240,7 @@ public class GameBootstrap : MonoBehaviour
 
         camera.orthographic = true;
         // 中文注释：正交尺寸拉近到 7.4，人物和掩体在横屏中可辨认且保留战斗视野。
-        camera.orthographicSize = 6.2f; // 中文注释：镜头再拉近，人物在横屏中占比更大
+        camera.orthographicSize = 4.8f; // 中文注释：进一步拉近镜头，突出角色并减少无效空场
         camera.nearClipPlane = 0.1f;
         camera.farClipPlane = 100f;
         camera.clearFlags = CameraClearFlags.SolidColor;
@@ -253,7 +253,7 @@ public class GameBootstrap : MonoBehaviour
 
         follow.Configure(
             playerTarget,
-            new Vector3(0f, 11.5f, -5.8f), // 中文注释：相机偏移随正交尺寸同步拉近
+            new Vector3(0f, 9.0f, -4.5f), // 中文注释：相机偏移与更近的正交视野匹配
             0.12f);
     }
 
