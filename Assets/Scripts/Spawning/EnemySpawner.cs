@@ -80,6 +80,9 @@ public class EnemySpawner : MonoBehaviour
     {
         isSpawning = true;
 
+        // 中文注释：开局先等 2.5 秒再刷第一只敌人，配合玩家开局保护。
+        yield return new WaitForSeconds(2.5f);
+
         while (spawnedCount < totalEnemies)
         {
             if (aliveCount < maxAliveEnemies)
@@ -95,7 +98,9 @@ public class EnemySpawner : MonoBehaviour
 
     private void SpawnEnemy()
     {
-        Vector2 randomPoint = Random.insideUnitCircle * spawnRadius;
+        // 中文注释：环形刷怪（0.7~1.0 倍半径），避免敌人直接刷在玩家脸上。
+        Vector2 randomPoint = Random.insideUnitCircle.normalized *
+            spawnRadius * Random.Range(0.7f, 1f);
         Vector3 spawnPosition = transform.position +
             new Vector3(randomPoint.x, spawnHeight, randomPoint.y);
 

@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -8,6 +7,10 @@ public class PlayerHealth : MonoBehaviour
     [Header("生命值设置")]
     // 最大生命值
     [SerializeField] private float maxHealth = 100f;
+    // 中文注释：开局保护秒数，进入战斗后先给玩家反应和移动时间，避免截图时已被围殴致死。
+    [SerializeField] private float spawnProtectionSeconds = 5f;
+    // 中文注释：每次受伤后的短暂无敌，防止多个敌人同一瞬间叠加伤害瞬间秒杀。
+    [SerializeField] private float hitInvulnerabilitySeconds = 0.6f;
 
     [Header("事件")]
     // 血量变化事件（当前血量, 最大血量），供 UI 血条使用
@@ -19,6 +22,8 @@ public class PlayerHealth : MonoBehaviour
     private float currentHealth;
     // 是否已死亡
     private bool isDead;
+    // 中文注释：无敌截止时间（开局保护与受击无敌共用）。
+    private float invulnerableUntil;
 
     // 对外只读：当前生命值
     public float CurrentHealth => currentHealth;
@@ -32,6 +37,8 @@ public class PlayerHealth : MonoBehaviour
     {
         maxHealth = Mathf.Max(1f, maxHealth);
         currentHealth = maxHealth;
+        invulnerableUntil = Time.time + Mathf.Max(0f, spawnProtectionSeconds);
+        Debug.Log("NEON PROTECTION: spawn protection " + spawnProtectionSeconds + "s");
         onHealthChanged ??= new UnityEvent<float, float>();
         onDeath ??= new UnityEvent();
     }
@@ -41,6 +48,11 @@ public class PlayerHealth : MonoBehaviour
     {
         if (isDead || damage <= 0f)
             return;
+
+        // 中文注释：保护期内不受伤害；受击后进入短暂无敌，拉开敌人攻击节奏。
+        if (Time.time < invulnerableUntil)
+            return;
+        invulnerableUntil = Time.time + Mathf.Max(0f, hitInvulnerabilitySeconds);
 
         currentHealth = Mathf.Max(0f, currentHealth - damage);
         onHealthChanged.Invoke(currentHealth, maxHealth);

@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody))]
@@ -11,7 +10,7 @@ public class EnemyAI : MonoBehaviour
 
     [Header("移动设置")]
     // 移动速度
-    [SerializeField] private float moveSpeed = 3.5f;
+    [SerializeField] private float moveSpeed = 2.8f; // 中文注释：降低追击速度，给玩家拉开距离的空间
     // 转向速度
     [SerializeField] private float rotationSpeed = 8f;
     // 停止移动的距离（离玩家多近停下）
@@ -21,9 +20,9 @@ public class EnemyAI : MonoBehaviour
     // 攻击范围
     [SerializeField] private float attackRange = 2f;
     // 每次攻击的伤害
-    [SerializeField] private float attackDamage = 10f;
+    [SerializeField] private float attackDamage = 6f; // 中文注释：单次伤害下调，避免多敌人围攻快速掉血
     // 攻击间隔（秒）
-    [SerializeField] private float attackInterval = 1.5f;
+    [SerializeField] private float attackInterval = 2.2f; // 中文注释：攻击间隔拉长，节奏更可读
 
     // 敌人刚体，用于物理移动
     private Rigidbody rb;
@@ -46,6 +45,8 @@ public class EnemyAI : MonoBehaviour
     private void Start()
     {
         FindPlayer();
+        // 中文注释：敌人生成后先延迟首次攻击，并随机错开，避免所有敌人同帧出手。
+        nextAttackTime = Time.time + 1.2f + Random.Range(0f, 0.8f);
     }
 
     // 每帧：玩家在攻击范围内时尝试攻击
@@ -124,7 +125,7 @@ public class EnemyAI : MonoBehaviour
         if (Time.time < nextAttackTime)
             return;
 
-        nextAttackTime = Time.time + attackInterval;
+        nextAttackTime = Time.time + attackInterval * Random.Range(0.9f, 1.25f); // 中文注释：攻击间隔带随机抖动，错开围攻节奏
 
         PlayerHealth health = player.GetComponent<PlayerHealth>();
 

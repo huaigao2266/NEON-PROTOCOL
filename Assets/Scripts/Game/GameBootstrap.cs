@@ -90,7 +90,8 @@ public class GameBootstrap : MonoBehaviour
         floor.name = "Arena_Floor";
         floor.transform.position = Vector3.zero;
         floor.transform.localScale = new Vector3(6f, 1f, 6f);
-        ApplyMaterial(floor, new Color(0.10f, 0.17f, 0.25f), 0.08f);
+        ApplyMaterial(floor, new Color(0.13f, 0.20f, 0.30f), 0.08f);
+        CreateNeonGrid(); // 中文注释：地面霓虹网格，强化赛博朋克战场辨识度
 
         CreateWall(new Vector3(0f, 1.5f, 30f), new Vector3(60f, 3f, 1f));
         CreateWall(new Vector3(0f, 1.5f, -30f), new Vector3(60f, 3f, 1f));
@@ -107,8 +108,42 @@ public class GameBootstrap : MonoBehaviour
             block.name = "Arena_Cover_" + i;
             block.transform.position = position;
             block.transform.localScale = new Vector3(2.5f, 1.2f, 2.5f);
-            ApplyMaterial(block, new Color(0.05f, 0.30f, 0.40f), 0.18f);
+            // 中文注释：掩体青/品红交替发光，战场层次更清楚。
+            ApplyMaterial(block, i % 2 == 0
+                ? new Color(0.05f, 0.42f, 0.52f)
+                : new Color(0.42f, 0.08f, 0.34f), 0.18f);
         }
+    }
+
+
+    // 中文注释：地面霓虹网格线（无碰撞的薄发光条），只做视觉不干扰战斗物理。
+    private void CreateNeonGrid()
+    {
+        Color cyan = new Color(0.05f, 0.75f, 0.95f);
+        Color magenta = new Color(0.95f, 0.15f, 0.65f);
+        for (int i = -3; i <= 3; i++)
+        {
+            CreateNeonStrip(new Vector3(i * 8f, 0.03f, 0f),
+                new Vector3(0.18f, 0.05f, 56f), i == 0 ? magenta : cyan);
+            CreateNeonStrip(new Vector3(0f, 0.03f, i * 8f),
+                new Vector3(56f, 0.05f, 0.18f), i == 0 ? magenta : cyan);
+        }
+        // 中文注释：四面墙顶部霓虹边线，勾勒战场边界。
+        CreateNeonStrip(new Vector3(0f, 3.05f, 30f), new Vector3(60f, 0.15f, 0.15f), cyan);
+        CreateNeonStrip(new Vector3(0f, 3.05f, -30f), new Vector3(60f, 0.15f, 0.15f), magenta);
+        CreateNeonStrip(new Vector3(30f, 3.05f, 0f), new Vector3(0.15f, 0.15f, 60f), cyan);
+        CreateNeonStrip(new Vector3(-30f, 3.05f, 0f), new Vector3(0.15f, 0.15f, 60f), magenta);
+    }
+
+    private void CreateNeonStrip(Vector3 position, Vector3 scale, Color color)
+    {
+        GameObject strip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        strip.name = "Arena_NeonStrip";
+        strip.transform.position = position;
+        strip.transform.localScale = scale;
+        Collider collider = strip.GetComponent<Collider>();
+        if (collider != null) Destroy(collider);
+        ApplyMaterial(strip, color, 0.05f);
     }
 
     private void CreateWall(Vector3 position, Vector3 scale)
@@ -176,7 +211,7 @@ public class GameBootstrap : MonoBehaviour
         GameObject spawnerObject = new GameObject("EnemySpawner");
         spawnerObject.transform.position = Vector3.zero;
         EnemySpawner spawner = spawnerObject.AddComponent<EnemySpawner>();
-        spawner.Configure(enemyPrefab, 10, 1.5f, 12f, 5, true);
+        spawner.Configure(enemyPrefab, 10, 2.5f, 16f, 4, true); // 中文注释：刷怪间隔拉长、半径加大、同屏上限降到4，缓解开局围殴
 
         // 运行时模板由 Spawner Instantiate；隐藏模板不参与物理和渲染。
         enemyPrefab.hideFlags = HideFlags.HideInHierarchy;
@@ -194,7 +229,7 @@ public class GameBootstrap : MonoBehaviour
 
         camera.orthographic = true;
         // 中文注释：正交尺寸拉近到 7.4，人物和掩体在横屏中可辨认且保留战斗视野。
-        camera.orthographicSize = 7.4f;
+        camera.orthographicSize = 6.2f; // 中文注释：镜头再拉近，人物在横屏中占比更大
         camera.nearClipPlane = 0.1f;
         camera.farClipPlane = 100f;
         camera.clearFlags = CameraClearFlags.SolidColor;
@@ -207,7 +242,7 @@ public class GameBootstrap : MonoBehaviour
 
         follow.Configure(
             playerTarget,
-            new Vector3(0f, 13.5f, -6.8f),
+            new Vector3(0f, 11.5f, -5.8f), // 中文注释：相机偏移随正交尺寸同步拉近
             0.12f);
     }
 
@@ -249,7 +284,7 @@ public class GameBootstrap : MonoBehaviour
         // 中文注释：根胶囊中心离地约 1 米，真模型原点在脚底，向下对齐地面。
         visual.transform.localPosition = new Vector3(0f, -1f, 0f);
         visual.transform.localRotation = Quaternion.identity;
-        visual.transform.localScale = Vector3.one * 1.42f; // 中文注释：真模型约1.7米，放大到约2.4米，配合近镜头保证细节可见
+        visual.transform.localScale = Vector3.one * 1.55f; // 中文注释：真模型约1.7米，放大到约2.4米，配合近镜头保证细节可见
 
         // 中文注释：同一套二次元科幻模型用色调区分敌我，玩家青蓝、敌人红。
         TintVisual(visual, enemy
