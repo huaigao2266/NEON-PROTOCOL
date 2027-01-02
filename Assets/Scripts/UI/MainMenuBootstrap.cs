@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 
 /// <summary>运行时构建主菜单：开始任务进入 Combat，设置调音量，退出关闭应用。</summary>
@@ -13,6 +14,10 @@ public class MainMenuBootstrap : MonoBehaviour
     private GameObject settingsPanel;
     private Text volumeValue;
     private float masterVolume = 1f;
+    private Button startButton;
+    private RectTransform startButtonRect;
+    private bool transitionStarted;
+    private bool manualTouchFallbackLogged;
 
     private void Awake()
     {
@@ -21,6 +26,29 @@ public class MainMenuBootstrap : MonoBehaviour
         font = ChineseFont.Get(); // 中文注释：动态中文字体，避免缺字
         CreateEventSystem();
         BuildMenu();
+    }
+
+    private void Update()
+    {
+        // 中文注释：UGUI 输入模块在部分 Android/模拟器组合中可能收不到触摸。
+        // 直接读取 Input System 触摸并命中开始按钮区域，作为可靠兜底。
+        if (transitionStarted || settingsPanel == null || !settingsPanel.activeSelf == false)
+            return;
+
+        if (Touchscreen.current == null)
+            return;
+
+        var touch = Touchscreen.current.primaryTouch;
+        if (!touch.press.wasPressedThisFrame)
+            return;
+
+        Vector2 screenPosition = touch.position.ReadValue();
+        if (startButtonRect != null &&
+            RectTransformUtility.RectangleContainsScreenPoint(startButtonRect, screenPosition, null))
+        {
+            Debug.Log("NEON MENU: Touch fallback hit Start button at " + screenPosition);
+            StartGame();
+        }
     }
 
     private void CreateEventSystem()
@@ -81,7 +109,8 @@ public class MainMenuBootstrap : MonoBehaviour
         buttonRoot.offsetMin = Vector2.zero;
         buttonRoot.offsetMax = Vector2.zero;
 
-        Button start = CreateButton(buttons, "开始任务", new Vector2(0.5f, 0.78f), true, StartGame);
+        startButton = CreateButton(buttons, "开始任务", new Vector2(0.5f, 0.78f), true, StartGame);
+        startButtonRect = startButton.GetComponent<RectTransform>();
         CreateButton(buttons, "设置", new Vector2(0.5f, 0.52f), false, ShowSettings);
         CreateButton(buttons, "退出", new Vector2(0.5f, 0.26f), false, () => Application.Quit());
         EventSystem.current?.SetSelectedGameObject(start.gameObject);
@@ -191,6 +220,8 @@ public class MainMenuBootstrap : MonoBehaviour
 
     private void StartGame()
     {
+        if (transitionStarted) return;
+        transitionStarted = true;
         Debug.Log("NEON MENU: Start button click received.");
 
         if (!Application.CanStreamedLevelBeLoaded(CombatScene))
