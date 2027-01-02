@@ -122,9 +122,9 @@ public class NeonRigAnimator : MonoBehaviour
             if (boneName.Contains("upperarm") ||
                 (boneName.Contains("arm") && !boneName.Contains("fore") && !boneName.Contains("lower")))
             {
-                // 让双臂从导入资源的 T Pose 向身体两侧自然下垂，再叠加跑步摆臂。
-                float side = pose.SwingAxis < 0f ? -1f : 1f;
-                restPose = restPose * Quaternion.AngleAxis(48f * side, Vector3.forward);
+                // 左右上臂使用一致的局部旋转方向，避免镜像骨骼因符号相反而一侧抬高、一侧下垂。
+                // 先采用较温和的自然站姿偏移，后续再按真机姿态校准。
+                restPose = restPose * Quaternion.AngleAxis(32f, Vector3.forward);
             }
             pose.Bone.localRotation = restPose *
                 Quaternion.AngleAxis(angle, Vector3.right);
