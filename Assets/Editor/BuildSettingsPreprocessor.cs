@@ -15,7 +15,7 @@ public class BuildSettingsPreprocessor : IPreprocessBuildWithReport
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.neon.protocol");
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
-        PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel33; // 中文注释：Unity 2022.3 最高支持 API 33
+        PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)33; // 中文注释：Unity 2022.3 无 AndroidApiLevel33 枚举，用数值转换保留 API 33
     }
 }
 #endif
