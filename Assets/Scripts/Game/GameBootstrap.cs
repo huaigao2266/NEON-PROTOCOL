@@ -198,12 +198,23 @@ public class GameBootstrap : MonoBehaviour
         if (renderer == null)
             return;
 
-        // 中文注释：构建中未被引用的 Shader 会被剥离，Shader.Find 可能返回空并中断初始化；
-        // 改用图元自带默认材质克隆，保证真机一定能渲染。
-        Material material = new Material(renderer.sharedMaterial);
-        material.color = color;
+        // 中文注释：Primitive 默认材质可能使用 Built-in/Standard Shader；
+        // 在 URP 项目中会显示为紫红色。显式创建 URP/Lit 材质。
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null)
+            shader = Shader.Find("Universal Render Pipeline/Simple Lit");
+
+        if (shader == null)
+        {
+            Debug.LogError("NEON RENDER ERROR: URP Lit/Simple Lit shader is unavailable. Check URP pipeline and Always Included Shaders.", target);
+            return;
+        }
+
+        Material material = new Material(shader);
         if (material.HasProperty("_BaseColor"))
             material.SetColor("_BaseColor", color);
+        if (material.HasProperty("_Color"))
+            material.SetColor("_Color", color);
         if (material.HasProperty("_Metallic"))
             material.SetFloat("_Metallic", metallic);
         renderer.material = material;
