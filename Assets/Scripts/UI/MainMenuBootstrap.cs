@@ -16,7 +16,7 @@ public class MainMenuBootstrap : MonoBehaviour
 
     private void Awake()
     {
-        Screen.orientation = ScreenOrientation.Landscape;
+        Screen.orientation = ScreenOrientation.LandscapeLeft; // 中文注释：Unity 2022.3 中 Landscape 已过时，改用 LandscapeLeft
         Time.timeScale = 1f;
         font = Resources.GetBuiltinResource<Font>("Arial.ttf");
         CreateEventSystem();
