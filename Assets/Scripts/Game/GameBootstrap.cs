@@ -269,6 +269,28 @@ public class GameBootstrap : MonoBehaviour
             {
                 if (materials[j] == null)
                     continue;
+                // 中文注释：FBX 导入材质默认 Standard shader，在 URP 下会变粉色；
+                // 换成 URP Lit 并迁移贴图，保留原外观。
+                if (materials[j].shader != null &&
+                    materials[j].shader.name.StartsWith("Standard"))
+                {
+                    Texture albedo = materials[j].mainTexture;
+                    Texture emissive = materials[j].HasProperty("_EmissionMap")
+                        ? materials[j].GetTexture("_EmissionMap") : null;
+                    Shader urp = Shader.Find("Universal Render Pipeline/Lit");
+                    if (urp != null)
+                    {
+                        materials[j].shader = urp;
+                        if (albedo != null && materials[j].HasProperty("_BaseMap"))
+                            materials[j].SetTexture("_BaseMap", albedo);
+                        if (emissive != null && materials[j].HasProperty("_EmissionMap"))
+                        {
+                            materials[j].SetTexture("_EmissionMap", emissive);
+                            materials[j].EnableKeyword("_EMISSION");
+                            materials[j].SetColor("_EmissionColor", Color.white);
+                        }
+                    }
+                }
                 if (materials[j].HasProperty("_BaseColor"))
                     materials[j].SetColor("_BaseColor", tint);
                 else if (materials[j].HasProperty("_Color"))
