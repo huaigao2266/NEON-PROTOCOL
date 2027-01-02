@@ -25,8 +25,21 @@ public class MainMenuBootstrap : MonoBehaviour
 
     private void CreateEventSystem()
     {
-        if (FindObjectOfType<EventSystem>() != null) return;
-        GameObject eventObject = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+        EventSystem eventSystem = FindObjectOfType<EventSystem>();
+        if (eventSystem == null)
+        {
+            GameObject eventObject = new GameObject("EventSystem", typeof(EventSystem));
+            eventSystem = eventObject.GetComponent<EventSystem>();
+        }
+
+        // InputSystemUIInputModule 不会在所有运行时创建场景中自动绑定 UI Actions。
+        // 未绑定时画面正常显示，但触屏/鼠标点击不会触发 Button.onClick。
+        InputSystemUIInputModule uiModule = eventSystem.GetComponent<InputSystemUIInputModule>();
+        if (uiModule == null)
+            uiModule = eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
+
+        uiModule.AssignDefaultActions();
+        eventSystem.sendNavigationEvents = true;
     }
 
     private void BuildMenu()
